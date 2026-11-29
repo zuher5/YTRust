@@ -91,10 +91,19 @@ jobs:
         shell: pwsh
         run: |
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          # Inno Setup wants a plain numeric version; the fork's version has a suffix
+          $msver = ($version -split '-')[0]
           New-Item -ItemType Directory -Force dist | Out-Null
 
-          # zip only: the app and libmpv, to run without installing. The Windows
-          # installer and the other platforms are not built in this fork.
+          # installer (its own AppId keeps upgrading a Stream Tube install in place)
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress | Out-Null
+          }
+          & $iscc /Q "/DAppVersion=$msver" installer\streamtube.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+          # zip: the app and libmpv, to run without installing
           $name = "YTRust-$version-windows-x64"
           New-Item -ItemType Directory -Force "dist/$name" | Out-Null
           Copy-Item target/release/streamtube.exe, third_party/mpv/libmpv-2.dll, README.md "dist/$name/"
@@ -110,5 +119,7 @@ jobs:
         if: inputs.package
         with:
           name: windows-x64
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
           if-no-files-found: error

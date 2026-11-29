@@ -67,7 +67,7 @@ const COLLAPSED_SIDEBAR_WIDTH: f32 = 88.0;
 pub struct AppHandle(pub WeakEntity<AppView>);
 impl Global for AppHandle {}
 
-fn shortcut_key(key: &str) -> &str {
+pub(crate) fn shortcut_key(key: &str) -> &str {
     // Match the US key positions when the platform reports Russian characters.
     match key {
         "ф" | "Ф" => "a",
@@ -333,17 +333,28 @@ pub struct MenuItem {
     pub icon: &'static str,
     pub label: SharedString,
     pub action: Arc<dyn Fn(&mut Window, &mut App)>,
+    /// an on/off item: the player menu shows a checkbox at the end of the row
+    pub checked: Option<bool>,
+    /// the player menu draws a divider line above this item
+    pub divider: bool,
 }
 
 impl MenuItem {
     pub fn new(icon: &'static str, label: impl Into<SharedString>, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        Self { icon, label: label.into(), action: Arc::new(f) }
+        Self { icon, label: label.into(), action: Arc::new(f), checked: None, divider: false }
+    }
+
+    pub fn checked(mut self, on: bool) -> Self {
+        self.checked = Some(on);
+        self
     }
 }
 
 #[derive(Clone)]
 pub enum MenuContent {
     Items(Vec<MenuItem>),
+    /// the video's right-click menu, drawn like youtube.com's player menu
+    Player(Vec<MenuItem>),
     View(AnyView),
 }
 
@@ -353,6 +364,12 @@ impl Global for OpenMenu {}
 
 pub fn open_menu(pos: Point<Pixels>, items: Vec<MenuItem>, _window: &mut Window, cx: &mut App) {
     cx.set_global(OpenMenu(Some((pos, MenuContent::Items(items)))));
+    cx.refresh_windows();
+}
+
+/// Opens the video's right-click menu, styled like youtube.com's player menu.
+pub fn open_player_menu(pos: Point<Pixels>, items: Vec<MenuItem>, _window: &mut Window, cx: &mut App) {
+    cx.set_global(OpenMenu(Some((pos, MenuContent::Player(items)))));
     cx.refresh_windows();
 }
 
@@ -642,6 +659,62 @@ struct SidebarData {
     subs: Vec<store::Subscription>,
 }
 
+// GPUI copies a cached view's hitboxes into frames that reuse it, but not its
+// window-control regions. While a video plays only the player redraws and the
+// cached `AppView` is reused, so the top bar's drag gaps and caption buttons
+// dropped out of the frame: the window couldn't be moved until something
+// redrew the page (#286). The top bar records where its regions are, and
+// `Shell`, which renders every frame, adds them again over it.
+thread_local! {
+    static CONTROL_RECTS: std::cell::RefCell<(Vec<(WindowControlArea, Bounds<Pixels>)>, Vec<(WindowControlArea, Bounds<Pixels>)>)> =
+        const { std::cell::RefCell::new((Vec::new(), Vec::new())) };
+}
+
+/// Fills its parent and records it as a window-control region for `Shell`.
+fn control_rect(area: WindowControlArea) -> impl IntoElement {
+    canvas(
+        move |bounds, window, _| {
+            let moved = CONTROL_RECTS.with(|r| {
+                let mut r = r.borrow_mut();
+                r.0.push((area, bounds));
+                // `Shell` drew last frame's regions: draw again when they moved
+                let i = r.0.len() - 1;
+                r.1.get(i) != Some(&(area, bounds))
+            });
+            if moved {
+                window.refresh();
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .size_full()
+}
+
+fn control_overlays() -> Vec<AnyElement> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    CONTROL_RECTS.with(|r| {
+        let mut r = r.borrow_mut();
+        r.1 = r.0.clone();
+        r.1.iter()
+            .enumerate()
+            .map(|(i, (area, b))| {
+                div()
+                    .id(("win-area", i))
+                    .absolute()
+                    .left(b.origin.x)
+                    .top(b.origin.y)
+                    .w(b.size.width)
+                    .h(b.size.height)
+                    .window_control_area(*area)
+                    .into_any_element()
+            })
+            .collect()
+    })
+}
+
 /// The window's root. GPUI renders the root view on every frame it draws, and a
 /// view that notifies dirties all views above it, so the players live here, beside
 /// the (cached) `AppView` instead of inside it: a video frame re-renders this thin
@@ -687,6 +760,7 @@ impl Render for Shell {
             .size_full()
             .relative()
             .child(AnyView::from(self.app.clone()).cached(StyleRefinement::default().size_full()))
+            .children(control_overlays())
             .children(main)
             .children(preview)
             .children(mini)
@@ -736,6 +810,9 @@ pub struct AppView {
     yt_playlists: Option<Vec<PlaylistItem>>,
     yt_playlist_session: Option<std::sync::Arc<()>>,
     favorite_membership: Option<FavoriteMembership>,
+    /// account playlists a video was saved to or removed from in the Save dialog,
+    /// by (playlist, video): (saved, request pending)
+    yt_saved: std::collections::HashMap<(String, String), (bool, bool)>,
     dialog_input: Entity<InputState>,
     focus: FocusHandle,
     pending_watch_sync: Option<String>,
@@ -991,6 +1068,7 @@ impl AppView {
             yt_playlists: None,
             yt_playlist_session: None,
             favorite_membership: None,
+            yt_saved: Default::default(),
             dialog_input,
             focus,
             pending_watch_sync: None,
@@ -1102,9 +1180,11 @@ impl AppView {
                         let _ = blocking(auth::sync_search_history).await;
                         let res = blocking(auth::sync_subscriptions).await;
                         let _ = this.update(cx, |t, cx| {
-                            if let Ok(n) = res {
-                                if n > 0 {
-                                    toast(cx, tf!("Added {0} subscriptions from your account", n));
+                            if let Ok((added, removed)) = res {
+                                if added > 0 {
+                                    toast(cx, tf!("Added {0} subscriptions from your account", added));
+                                }
+                                if added > 0 || removed > 0 {
                                     t.reload_page = true;
                                     cx.notify();
                                 }
@@ -1265,7 +1345,13 @@ impl AppView {
                             div()
                                 .text_xs()
                                 .text_color(p.text3)
-                                .child(t("Videos you watch in YTRust then show in your YouTube history, and your phone and TV resume them where you stopped. The window uses its own empty profile, which is deleted afterwards.")),
+                                .child(t("Videos you watch in Stream Tube then show in your YouTube history, and your phone and TV resume them where you stopped. The window uses its own empty profile, which is deleted afterwards.")),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(p.text3)
+                                .child(t("If Google says the browser or app may not be secure, use a cookies.txt file exported from a browser where you're signed in.")),
                         ),
                 )
                 .child(
@@ -1436,8 +1522,9 @@ impl AppView {
                             let res = blocking(crate::api::auth::sync_subscriptions).await;
                             let _ = cx.update(|cx| {
                                 match res {
-                                    Ok(0) => toast(cx, t("Subscriptions are up to date")),
-                                    Ok(n) => toast(cx, tf!("Added {0} subscriptions", n)),
+                                    Ok((0, 0)) => toast(cx, t("Subscriptions are up to date")),
+                                    Ok((added, 0)) => toast(cx, tf!("Added {0} subscriptions", added)),
+                                    Ok((added, removed)) => toast(cx, tf!("Added {0} subscriptions, removed {1} from the previous account", added, removed)),
                                     Err(e) => toast(cx, crate::ui::friendly_error(&e.to_string())),
                                 }
                                 cx.refresh_windows();
@@ -1480,6 +1567,10 @@ impl AppView {
         crate::ui::slot::clear_slot(cx);
         if cx.global::<UiState>().fullscreen && !matches!(route, Route::Watch { .. } | Route::Shorts(_)) {
             exit_fullscreen(window, cx);
+        }
+        // youtube.com empties the search box when you go back to Home
+        if route == Route::Home && !self.search.read(cx).value().is_empty() {
+            self.search.update(cx, |s, cx| s.set_value("", window, cx));
         }
         let page = build_page(&route, window, cx);
         let old_route = std::mem::replace(&mut self.route, route);
@@ -2334,6 +2425,11 @@ impl AppView {
                 cx.notify();
                 return;
             }
+            // the player's gear menu, like youtube.com: Esc closes it and stays on the video
+            if self.main_view.update(cx, |v, cx| v.close_menu(cx)) || self.mini_view.update(cx, |v, cx| v.close_menu(cx)) {
+                cx.notify();
+                return;
+            }
             if search_focused {
                 self.show_suggestions = false;
                 window.focus(&self.focus, cx);
@@ -3063,6 +3159,9 @@ impl AppView {
                 .shadow_2xl()
                 .border_1()
                 .border_color(p.border)
+                // the cards under the mini player must not get its clicks and hovers
+                // (a click on the video opened the video beneath it instead)
+                .occlude()
                 // the video itself is drawn over this slot by `Shell`
                 .child(div().w_full().h(px(h)).child(crate::ui::slot::slot_canvas(cx.global::<crate::ui::slot::MiniSlot>().0.clone())))
                 .child(
@@ -3153,8 +3252,12 @@ impl AppView {
     fn render_menu(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let p = pal(cx);
         let (pos, content) = cx.global::<OpenMenu>().0.clone()?;
+        if let MenuContent::Player(items) = content {
+            return Some(player_menu(pos, items));
+        }
         let body = match content {
             MenuContent::View(view) => view.into_any_element(),
+            MenuContent::Player(_) => unreachable!(),
             MenuContent::Items(items) => div()
                 .children(items.into_iter().enumerate().map(|(i, it)| {
                     let act = it.action.clone();
@@ -3341,7 +3444,7 @@ impl AppView {
                                 ),
                         ),
                     )
-                    .child(div().text_xs().text_color(p.text2).child(t("YTRust restarts by itself when it's done."))),
+                    .child(div().text_xs().text_color(p.text2).child(t("Stream Tube restarts by itself when it's done."))),
             );
             return div().flex().flex_col().child(hero).child(body).into_any_element();
         }
@@ -3412,7 +3515,17 @@ impl AppView {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_base().font_weight(FontWeight::SEMIBOLD).text_color(p.text).pb_2().child(t("Save video to…")))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .pb_2()
+                            .child(div().flex_1().text_base().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(t("Save video to…")))
+                            .child(icon_button("dlg-save-close", "x", cx).on_click(cx.listener(|this, _, _, cx| {
+                                this.dialog = None;
+                                cx.notify();
+                            }))),
+                    )
                     .children(pls.into_iter().map(|pl| {
                         let contains = store::playlist_contains(pl.id, &v.id);
                         let v2 = v.clone();
@@ -3449,6 +3562,8 @@ impl AppView {
                                 .filter(|pl| pl.id != "LL" && favorite.is_none_or(|favorite| pl.id != favorite.id))
                                 .map(|pl| {
                                     let (pid, name, vid) = (pl.id.clone(), pl.title.clone(), v.id.clone());
+                                    let state = self.yt_saved.get(&(pid.clone(), vid.clone())).copied();
+                                    let (saved, pending) = state.unwrap_or((false, false));
                                     div()
                                         .id(SharedString::from(format!("dlg-yt-{}", pl.id)))
                                         .flex()
@@ -3459,16 +3574,40 @@ impl AppView {
                                         .rounded_md()
                                         .cursor_pointer()
                                         .hover(move |s| s.bg(p.hover))
-                                        .child(icon("list-plus").text_color(p.text))
+                                        .child(icon(if pending { "loader" } else if saved { "square-check" } else { "square" }).text_color(p.text))
                                         .child(div().flex_1().text_sm().text_color(p.text).truncate().child(pl.title.clone()))
                                         .child(icon("list-video").size_4().text_color(p.text3))
-                                        .on_click(cx.listener(move |_, _, _, cx| {
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            if pending {
+                                                return;
+                                            }
+                                            // a second click removes it again, like youtube.com's checkboxes (#268)
+                                            let save = !saved;
+                                            let key = (pid.clone(), vid.clone());
+                                            this.yt_saved.insert(key.clone(), (saved, true));
+                                            cx.notify();
                                             let (pid, name, vid) = (pid.clone(), name.clone(), vid.clone());
-                                            cx.spawn(async move |_, cx| {
-                                                let res = blocking(move || crate::api::auth::add_to_playlist(&pid, &vid)).await;
-                                                cx.update(|cx| match res {
-                                                    Ok(()) => toast(cx, tf!("Saved to playlist “{0}”", name)),
-                                                    Err(_) => toast(cx, t("Couldn't save to that YouTube playlist")),
+                                            cx.spawn(async move |this, cx| {
+                                                let res = blocking(move || {
+                                                    if save {
+                                                        crate::api::auth::add_to_playlist(&pid, &vid)
+                                                    } else {
+                                                        crate::api::auth::remove_many_from_playlist(&pid, &[vid])
+                                                    }
+                                                })
+                                                .await;
+                                                let _ = this.update(cx, |this, cx| {
+                                                    match res {
+                                                        Ok(()) => {
+                                                            this.yt_saved.insert(key, (save, false));
+                                                            toast(cx, if save { tf!("Saved to playlist “{0}”", name) } else { tf!("Removed from {0}", name) });
+                                                        }
+                                                        Err(_) => {
+                                                            this.yt_saved.insert(key, (saved, false));
+                                                            toast(cx, t("Couldn't save to that YouTube playlist"));
+                                                        }
+                                                    }
+                                                    cx.notify();
                                                 });
                                             })
                                             .detach();
@@ -3679,6 +3818,7 @@ impl AppView {
 impl Render for AppView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::perf::add(&crate::perf::APP_RENDERS, 1);
+        CONTROL_RECTS.with(|r| r.borrow_mut().0.clear());
         {
             static FIRST: std::sync::Once = std::sync::Once::new();
             FIRST.call_once(|| crate::perf::mark("first frame"));
@@ -3811,7 +3951,7 @@ impl Render for AppView {
             root = root.children(self.render_drawer(cx).map(deferred));
         }
         root = root.children(self.render_dl_panel(cx));
-        root = root.children(self.render_menu(cx)).children(self.render_dialog(cx)).child(deferred(self.render_toasts(cx)));
+        root = root.children(self.render_menu(cx)).children(self.render_dialog(cx)).child(deferred(self.render_toasts(cx)).with_priority(5));
         root
     }
 }
@@ -3889,8 +4029,10 @@ pub fn restore_window(window: &mut Window) {
 fn drag_gap(id: &'static str) -> Stateful<Div> {
     let gap = div()
         .id(id)
+        .relative()
         .h(px(56.))
-        .window_control_area(WindowControlArea::Drag);
+        .window_control_area(WindowControlArea::Drag)
+        .child(control_rect(WindowControlArea::Drag));
     #[cfg(target_os = "linux")]
     let gap = gap.on_mouse_down(MouseButton::Left, |event, window, cx| {
         if event.click_count == 2 {
@@ -3914,8 +4056,10 @@ fn window_controls(maximized: bool, cx: &App) -> impl IntoElement {
             .justify_center()
             .w(px(46.))
             .h(px(56.))
+            .relative()
             .text_color(p.text)
             .window_control_area(area)
+            .child(control_rect(area))
             .when(close, |d| d.hover(|s| s.bg(rgb(0xc42b1c)).text_color(white())))
             .when(!close, move |d| d.hover(move |s| s.bg(p.hover)))
             .child(icon(icon_name).size_4().text_color(p.text))
@@ -4101,4 +4245,77 @@ fn load_mini_geom() -> (f32, f32, f32) {
         })
         .map(|(r, b, w)| (r.max(8.0), b.max(8.0), w.clamp(MINI_MIN_W, MINI_MAX_W)))
         .unwrap_or((16.0, 16.0, 400.0))
+}
+
+/// youtube.com's player menu: dark and translucent, rounded, 40 px rows with a
+/// 24 px icon, and a switch-like checkbox at the end of on/off rows.
+fn player_menu(pos: Point<Pixels>, items: Vec<MenuItem>) -> AnyElement {
+    let text = hsla(0., 0., 0.933, 1.);
+    let rows = items.into_iter().enumerate().map(move |(i, it)| {
+        let act = it.action.clone();
+        div()
+            .when(it.divider, |d| d.child(div().mx_0().my_1().h(px(1.)).bg(hsla(0., 0., 1., 0.2))))
+            .child(
+                div()
+                    .id(SharedString::from(format!("pm-{i}")))
+                    .flex()
+                    .items_center()
+                    .h(px(40.))
+                    .pr(px(15.))
+                    .cursor_pointer()
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(text)
+                    .hover(|s| s.bg(hsla(0., 0., 1., 0.1)))
+                    .child(div().w(px(44.)).flex_none().flex().justify_center().child(icon(it.icon).size(px(20.)).text_color(text)))
+                    .child(div().flex_1().pr_4().child(it.label.clone()))
+                    .when_some(it.checked, |d, on| d.child(menu_checkbox(on)))
+                    .on_click(move |_, window, cx| {
+                        cx.set_global(OpenMenu(None));
+                        act(window, cx);
+                        cx.refresh_windows();
+                    }),
+            )
+    });
+    deferred(
+        anchored().position(pos).snap_to_window_with_margin(px(8.)).child(
+            div()
+                .id("ctx-menu")
+                .occlude()
+                .w(px(270.))
+                .py_2()
+                .rounded(px(12.))
+                // youtube.com blurs what's behind its 60% black; without a blur, a darker fill keeps it readable
+                .bg(hsla(0., 0., 0.08, 0.9))
+                .on_mouse_down_out(|_, _, cx| {
+                    cx.set_global(OpenMenu(None));
+                    cx.refresh_windows();
+                })
+                .children(rows),
+        ),
+    )
+    .with_priority(3)
+    .into_any_element()
+}
+
+/// youtube.com's on/off checkbox in its menus: a small pill with a knob.
+fn menu_checkbox(on: bool) -> impl IntoElement {
+    div()
+        .flex_none()
+        .w(px(34.))
+        .h(px(14.))
+        .rounded_full()
+        .bg(if on { hsla(0., 0., 1., 0.45) } else { hsla(0., 0., 1., 0.3) })
+        .relative()
+        .child(
+            div()
+                .absolute()
+                .top(px(-3.))
+                .when(on, |d| d.right(px(-2.)))
+                .when(!on, |d| d.left(px(-2.)))
+                .size(px(18.))
+                .rounded_full()
+                .bg(if on { hsla(0., 0., 1., 1.) } else { hsla(0., 0., 0.75, 1.) })
+                .shadow_sm(),
+        )
 }

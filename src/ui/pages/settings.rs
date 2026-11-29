@@ -70,6 +70,7 @@ impl SettingsPage {
             ("proxy", s.proxy.clone(), "e.g. socks5://127.0.0.1:9050 or http://host:port", |s, v| s.proxy = v),
             ("external", s.external_player.clone(), "Automatic", |s, v| s.external_player = v),
             ("download_dir", s.download_dir.clone(), "Download folder", |s, v| s.download_dir = v),
+            ("download_name", s.download_name.clone(), "{title} [{id}]", |s, v| s.download_name = v),
             ("captions_lang", s.captions_lang.clone(), "en", |s, v| s.captions_lang = v),
             ("sb_min", format!("{}", s.sb_min_duration), "0", |s, v| s.sb_min_duration = v.parse().unwrap_or(0.0)),
             ("sb_user_id", s.sb_user_id.clone(), "Paste your private user ID", |s, v| s.sb_user_id = v),
@@ -211,17 +212,7 @@ thread_local! {
     static QUERY: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
-const CAPTION_COLORS: &[(u32, &str)] = &[
-    (0xFFFFFF, "White"),
-    (0xFFFF00, "Yellow"),
-    (0x00FF00, "Green"),
-    (0x00FFFF, "Cyan"),
-    (0x0000FF, "Blue"),
-    (0xFF00FF, "Magenta"),
-    (0xFF0000, "Red"),
-    (0x000000, "Black"),
-];
-const OPACITIES: &[(u32, &str)] = &[(25, "25%"), (50, "50%"), (75, "75%"), (100, "100%")];
+use crate::player::controller::{CAPTION_COLORS, CAPTION_EDGES, CAPTION_FONTS, CAPTION_OPACITIES as OPACITIES, CAPTION_SIZES};
 
 /// How captions will look with the current settings, over a stand-in for video.
 fn caption_preview(s: &Settings) -> AnyElement {
@@ -268,11 +259,22 @@ fn settings_search_text(text: &str) -> String {
     text.replace(['İ', 'ı'], "i").to_lowercase()
 }
 
+thread_local! {
+    /// rows that matched the settings search in the section being drawn
+    static HITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 fn matches_settings_search(labels: &[&str]) -> bool {
     QUERY.with(|query| {
         let query = query.borrow();
-        query.is_empty()
-            || labels.iter().any(|label| settings_search_text(label).contains(query.as_str()))
+        if query.is_empty() {
+            return true;
+        }
+        let hit = labels.iter().any(|label| settings_search_text(label).contains(query.as_str()));
+        if hit {
+            HITS.with(|h| h.set(h.get() + 1));
+        }
+        hit
     })
 }
 
@@ -765,11 +767,11 @@ impl SettingsPage {
             .child(row("Hardware decoding", "Takes effect after restart", switch("hw", s.hwdec, |s, v| s.hwdec = v, cx), cx))
             .child(row("Captions on by default", "", switch("cc", s.captions_enabled, |s, v| s.captions_enabled = v, cx), cx))
             .child(row("Caption language", "Preferred subtitle track", self.dropdown("dd-cap", crate::locale::CAPTION_LANGUAGES, s.captions_lang.clone(), |s, v| s.captions_lang = v, cx), cx))
-            .child(row("Caption size", "", self.choice("capsize", &[(30u32, "Small"), (40, "Medium"), (52, "Large"), (64, "Extra large")], s.caption_size, |s, v| s.caption_size = v, cx), cx))
+            .child(row("Caption size", "", self.choice("capsize", CAPTION_SIZES, s.caption_size, |s, v| s.caption_size = v, cx), cx))
             .child(row(
                 "Caption font",
                 "",
-                self.choice("capfont", &[("sans".to_string(), "Sans-serif"), ("serif".to_string(), "Serif"), ("mono".to_string(), "Monospace"), ("casual".to_string(), "Casual")], s.caption_font.clone(), |s, v| s.caption_font = v, cx),
+                self.choice("capfont", &CAPTION_FONTS.iter().map(|&(v, l)| (v.to_string(), l)).collect::<Vec<_>>(), s.caption_font.clone(), |s, v| s.caption_font = v, cx),
                 cx,
             ))
             .child(row("Caption color", "", self.choice("capcolor", CAPTION_COLORS, s.caption_color, |s, v| s.caption_color = v, cx), cx))
@@ -785,7 +787,7 @@ impl SettingsPage {
                     "Around the text when there's no background",
                     self.choice(
                         "capedge",
-                        &[("outline-shadow".to_string(), "Outline and shadow"), ("outline".to_string(), "Outline"), ("shadow".to_string(), "Drop shadow"), ("none".to_string(), "None")],
+                        &CAPTION_EDGES.iter().map(|&(v, l)| (v.to_string(), l)).collect::<Vec<_>>(),
                         s.caption_edge.clone(),
                         |s, v| s.caption_edge = v,
                         cx,
@@ -1160,6 +1162,7 @@ impl SettingsPage {
         let s = store::settings_snapshot();
         card(cx)
             .child(row("Download folder", "", text_field(&self.input("download_dir"), 360., cx), cx))
+            .child(row("File name", "Use {title}, {channel} and {id}. Leave empty for the default", text_field(&self.input("download_name"), 360., cx), cx))
             .child(row(
                 "Default format",
                 "",
@@ -1379,8 +1382,18 @@ impl Render for SettingsPage {
         if !query.is_empty() {
             // search: matching rows from every section
             let mut all = div().flex().flex_col().gap_4();
+            let mut any = false;
             for (sec, name, _) in SECTIONS {
-                all = all.child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(p.text2).child(t(name).to_uppercase())).child(render_section(self, *sec, cx));
+                // only the sections with a matching row (an empty card read as a broken page)
+                HITS.with(|h| h.set(0));
+                let section = render_section(self, *sec, cx);
+                if HITS.with(|h| h.get()) > 0 {
+                    any = true;
+                    all = all.child(div().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(p.text2).child(t(name).to_uppercase())).child(section);
+                }
+            }
+            if !any {
+                all = all.child(div().text_sm().text_color(p.text2).child(t("No settings match your search")));
             }
             QUERY.with(|q| q.borrow_mut().clear());
             return page_scroll("settings-scroll", &self.scroll).child(

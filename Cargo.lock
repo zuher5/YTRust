@@ -6128,7 +6128,7 @@ checksum = "d08889ec5408683408db66ad89e0e1f93dff55c73a4ccc71c427d5b277ee47e6"
 
 [[package]]
 name = "streamtube"
-version = "0.8.0-ytrust"
+version = "1.0.3-ytrust"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -6152,6 +6152,8 @@ dependencies = [
  "sha1",
  "sha2 0.11.1",
  "smallvec",
+ "unicode-linebreak",
+ "unicode-segmentation",
  "ureq",
  "url",
  "wayland-client",
