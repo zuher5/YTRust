@@ -1,6 +1,6 @@
 # Build rilis: ZIP + setup.exe (Windows saja)
 
-Status: **sudah diterapkan, masih tahap rencana** (mudah dibalik dengan `git revert`).
+Status: **diterapkan dan sudah dipakai rilis** (`v1.0.3-ytrust`); mudah dibalik dengan `git revert`.
 Tujuan: Windows saja, dua artefak — ZIP portable dan installer `setup.exe`.
 Linux dan macOS tidak dibangun.
 
