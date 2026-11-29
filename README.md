@@ -1,18 +1,18 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Stream Tube" width="120">
+  <img src="assets/youtube.svg" alt="YTRust" width="120">
 </p>
 
-<h1 align="center">Stream Tube</h1>
+<h1 align="center">YTRust</h1>
 
 <p align="center">
-  A native YouTube client for Windows and Linux, written in Rust.<br>
-  No browser, no ads, no tracking. SponsorBlock, DeArrow and Return YouTube Dislike built in.
+  A Windows fork of <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop">Stream Tube</a>.<br>
+  Same native YouTube client, with the Stream Tube branding taken out of the app.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-0078D6" alt="Windows and Linux">
-  <img src="https://img.shields.io/github/v/release/Avaneesh-Inamdar/Stream-Tube-Desktop?include_prereleases&sort=semver&label=release" alt="Latest release">
-  <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases"><img src="https://img.shields.io/github/downloads/Avaneesh-Inamdar/Stream-Tube-Desktop/total?label=downloads&color=FF0033&cacheSeconds=3600" alt="Total downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Windows">
+  <img src="https://img.shields.io/github/v/release/zuher5/YTRust?include_prereleases&sort=semver&label=release" alt="Latest release">
+  <a href="https://github.com/zuher5/YTRust/releases"><img src="https://img.shields.io/github/downloads/zuher5/YTRust/total?label=downloads&color=FF0000&cacheSeconds=3600" alt="Total downloads"></a>
   <img src="https://img.shields.io/badge/built%20with-Rust-B7410E" alt="Rust">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license">
 </p>
@@ -20,6 +20,24 @@
 <p align="center">
   <img src="docs/screenshots/home.png" alt="Home feed" width="900">
 </p>
+
+
+## This fork
+
+YTRust only changes what you see; the engine is still Stream Tube's:
+
+- The top bar has no logo and no app name, just the menu, back and refresh buttons.
+- The official YouTube icon is the app icon (window, taskbar, shortcuts, installer)
+  and the artwork in the update dialog.
+- The app calls itself YTRust in the window title, the tray tooltip and Settings → About.
+- Everything else — playback, sign-in, SponsorBlock/DeArrow/RYD, the database,
+  `STREAMTUBE_*` variables, the `streamtube://` links and the `streamtube.db` file —
+  is untouched, so upstream fixes can be merged in without redoing the UI work.
+- Only Windows is built here: a portable ZIP and an Inno Setup installer, from
+  GitHub Actions. Linux and macOS builds stay with upstream.
+
+Versions follow upstream with a `+1` patch and a suffix, for example `1.0.3-ytrust`
+for a fork built on Stream Tube 1.0.2.
 
 ## Why
 
@@ -156,61 +174,24 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 
 ## Install
 
-Get the latest build from the [Releases page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases).
-This is an early alpha, so expect rough edges.
+Get the latest Windows build from the [Releases page](https://github.com/zuher5/YTRust/releases).
 
-**Windows 10/11 (64-bit)**: run `StreamTube-<version>-setup.exe`. It installs for
-your user only, so no administrator prompt, and the app updates itself when a new
-release comes out (*Settings → About*).
+**Windows 10/11 (64-bit)**: run `YTRust-<version>-setup.exe`. It installs for
+your user only, so no administrator prompt. It keeps the upstream app id, so
+installing it over a Stream Tube installation upgrades that copy in place and
+your history and settings stay where they are.
+
 To run it without installing, choose *Extract All* on
-`StreamTube-<version>-windows-x64.zip`, then open `streamtube.exe` in the extracted
+`YTRust-<version>-windows-x64.zip`, then open `streamtube.exe` in the extracted
 folder with `libmpv-2.dll` beside it. It doesn't need the Visual C++ runtime.
-After you extract a build with portable update support, use *Settings → About*
-for future updates. Stream Tube replaces the app files in that folder and
-restarts with the same settings and history.
+The folder holds a `streamtube.portable` marker, so *Settings → About* can
+replace the app files in place and restart with the same settings and history.
 Older PCs whose graphics driver has no Vulkan support (for example Intel HD 4000)
 work too: the app carries its own Vulkan loader for libmpv and uses it only when
 Windows doesn't have one.
 
-**Debian, Ubuntu, Mint**: install the `.deb`. This also installs libmpv:
-
-```sh
-sudo apt install ./streamtube_1.0.2_amd64.deb
-```
-
-**Fedora, openSUSE**: install the `.rpm`:
-
-```sh
-sudo dnf install ./streamtube-1.0.2.x86_64.rpm
-```
-
-**Any Linux (x86_64), nothing to install**: download the AppImage, make it executable
-and run it. libmpv is inside, so video plays without installing anything else:
-
-```sh
-chmod +x StreamTube-1.0.2-x86_64.AppImage
-./StreamTube-1.0.2-x86_64.AppImage
-```
-
-**Other Linux (x86_64), installed for your user**: unpack `StreamTube-<version>-linux-x86_64.tar.gz` and run
-`./install.sh`. It puts the app in `~/.local/bin` and adds a menu entry.
-Video plays through libmpv, so install it if you don't have it:
-
-```sh
-sudo apt install libmpv2      # Debian 12+, Ubuntu 24.04+ (Ubuntu 22.04: libmpv1)
-sudo dnf install mpv-libs     # Fedora
-sudo pacman -S mpv            # Arch
-```
-
-**macOS (Apple Silicon), unofficial.** Releases may include a
-`StreamTube-<version>-macos-arm64-UNOFFICIAL.zip`. It is built from the
-[`community/macos-apple-silicon`](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/tree/community/macos-apple-silicon)
-branch, contributed by [William Wessex](https://github.com/wwessex). I don't have a
-Mac, so keeping that branch up to date and packaging it is done with the help of AI.
-It is **not tested on a real Mac by the maintainer** and isn't supported: use it at
-your own risk.
-It needs `brew install mpv`, and since it isn't notarised, macOS will warn before
-opening it.
+Linux packages and the unofficial macOS build are not produced here; get those
+from [upstream Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases).
 
 Downloads above 360p need yt-dlp and FFmpeg. The app offers to fetch both the first
 time you need them, on Windows and Linux, or get them any time from *Settings → Downloads*.
@@ -224,7 +205,7 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify StreamTube-1.0.2-setup.exe --repo Avaneesh-Inamdar/Stream-Tube-Desktop
+gh attestation verify YTRust-1.0.3-setup.exe --repo zuher5/YTRust
 ```
 
 Check a download against those before running it. The in-app updater also checks
@@ -245,8 +226,8 @@ You need:
 Then:
 
 ```powershell
-git clone https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop.git
-cd Stream-Tube-Desktop
+git clone https://github.com/zuher5/YTRust.git
+cd YTRust
 cargo build --release
 ```
 
@@ -256,11 +237,12 @@ else, copy `libmpv-2.dll` next to it.
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.2 installer\streamtube.iss
+ISCC.exe /DAppVersion=1.0.3 installer\streamtube.iss
 ```
 
-It lands in `dist\`. On Linux, install the packages listed in
-[`.github/workflows/linux.yml`](.github/workflows/linux.yml) and run `cargo build --release`.
+It lands in `dist\` as `YTRust-<version>-setup.exe`. If you add a suffix to the
+version in `Cargo.toml` (`1.0.3-ytrust`), pass only the numeric part to Inno Setup,
+which needs a plain version number.
 
 ## Where things are stored
 
@@ -290,7 +272,10 @@ src/
 
 - YouTube sometimes answers with "Sign in to confirm you're not a bot". Signing in
   inside the app avoids it; otherwise updating yt-dlp usually fixes it.
-- Windows is the main platform. The Linux build is new and less tested; macOS isn't built yet.
+- This fork builds Windows only. The in-app updater still looks at upstream
+  Stream Tube releases, so when upstream ships a version newer than the fork's,
+  *Settings → About* would offer that build and replace the YTRust UI. Until that
+  happens, update by installing the newest YTRust release by hand.
 
 ## Contributing
 
@@ -299,7 +284,9 @@ what makes a PR easy to merge, and what won't be accepted.
 
 ## Credits
 
-Stream Tube leans on a lot of other people's work:
+YTRust is a thin fork of [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop)
+by [Avaneesh Inamdar](https://github.com/Avaneesh-Inamdar); the player, API client and UI are his work.
+Stream Tube in turn leans on a lot of other people's work:
 [mpv](https://mpv.io), [yt-dlp](https://github.com/yt-dlp/yt-dlp),
 [SponsorBlock](https://sponsor.ajay.app), [DeArrow](https://dearrow.ajay.app),
 [Return YouTube Dislike](https://returnyoutubedislike.com),
@@ -309,7 +296,9 @@ Stream Tube leans on a lot of other people's work:
 Thanks also to everyone who has sent fixes and features; each release's notes name
 who did what, and the full list is on the [contributors page](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/graphs/contributors).
 
-It's an independent project and isn't affiliated with or endorsed by YouTube or Google.
+The YouTube icon is YouTube's trademark and is used here only to identify the
+service the app plays; follow their brand guidelines if you reuse it. Neither
+YTRust nor Stream Tube is affiliated with or endorsed by YouTube or Google.
 
 ## License
 
