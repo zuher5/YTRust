@@ -1,19 +1,20 @@
-# Rencana build: Windows ZIP saja
+# Build rilis: ZIP + setup.exe (Windows saja)
 
 Status: **sudah diterapkan, masih tahap rencana** (mudah dibalik dengan `git revert`).
-Tujuan: satu artefak saja — ZIP portable Windows — tanpa installer, Linux, atau macOS.
+Tujuan: Windows saja, dua artefak — ZIP portable dan installer `setup.exe`.
+Linux dan macOS tidak dibangun.
 
 ## Hasil akhir
 
 | Workflow | Sebelum | Sesudah |
 | --- | --- | --- |
-| `.github/workflows/windows.yml` | build + test, lalu installer (Inno) **dan** ZIP | build + test, lalu **ZIP saja** |
-| `.github/workflows/release.yml` | job `linux` + `windows`, unggah setup.exe, tar.gz, ZIP | job `windows` saja, unggah ZIP saja |
+| `.github/workflows/windows.yml` | build + test, lalu installer (Inno) **dan** ZIP | build + test, lalu **setup.exe + ZIP** (`YTRust-*`) |
+| `.github/workflows/release.yml` | job `linux` + `windows`, unggah setup.exe, tar.gz, ZIP | job `windows` saja, unggah setup.exe + ZIP |
 | `.github/workflows/linux.yml` | ada | **dihapus** |
 
 ## Isi ZIP
 
-`YTRust-<versi>-windows-x64.zip`
+`YTRust-<versi>-windows-x64.zip` dan `YTRust-<versi-numerik>-setup.exe`
 
 ```
 streamtube.exe          # biner (nama internal tetap)
