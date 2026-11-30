@@ -20,6 +20,7 @@ GRADLE="${GRADLE:-gradle}"
 INPUTS_DIR="$MOBILE_DIR/target/google-play"
 GOOGLE_PROJECT="$MOBILE_DIR/google-play"
 mkdir -p "$INPUTS_DIR"
+rm -rf "$MOBILE_DIR/target/ferry"
 
 set +e
 BUILD_JSON="$("$CARGO_FERRY" --json build android --release --project-dir "$MOBILE_DIR")"
