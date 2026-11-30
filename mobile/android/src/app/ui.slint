@@ -398,6 +398,8 @@ export component YTRustWindow inherits Window {
     callback start-device-auth;
     callback open-device-auth;
     callback cancel-device-auth;
+    callback device-auth-completed(int, string, string);
+    callback device-auth-failed(int, bool, string);
     callback toggle-audio-only;
     callback toggle-captions;
 

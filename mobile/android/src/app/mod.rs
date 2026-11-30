@@ -572,6 +572,58 @@ fn bind_account(window: &YTRustWindow, state: &State) {
     });
 
     let (target, app) = (window.as_weak(), state.clone());
+    window.on_device_auth_completed(move |generation, stored_json, channels_json| {
+        let Some(ui) = target.upgrade() else { return };
+        if app.borrow().device_auth_generation.load(Ordering::Relaxed) as i32 != generation {
+            return;
+        }
+        let Ok(stored) = serde_json::from_str::<ytrust_mobile_core::entities::StoredAuth>(&stored_json) else {
+            return;
+        };
+        let channels = serde_json::from_str::<Vec<Channel>>(&channels_json).unwrap_or_default();
+        let name = stored
+            .account
+            .as_ref()
+            .map(|a| a.name.clone())
+            .unwrap_or_else(|| "YouTube account".into());
+        app.borrow_mut().account_channels = channels;
+        edit_library(&ui, &app, |library| {
+            library.device_auth = Some(stored);
+        });
+        ui.set_account_busy(false);
+        ui.set_device_auth_busy(false);
+        ui.set_device_auth_code("".into());
+        ui.set_device_auth_url("".into());
+        ui.set_account_connected(true);
+        ui.set_account_name(name.into());
+        ui.set_account_message("".into());
+        if matches!(ui.get_screen(), Screen::Home | Screen::Following) {
+            reload(&ui, &app);
+        }
+    });
+
+    let (target, app) = (window.as_weak(), state.clone());
+    window.on_device_auth_failed(move |generation, clear_saved, message| {
+        let Some(ui) = target.upgrade() else { return };
+        if app.borrow().device_auth_generation.load(Ordering::Relaxed) as i32 != generation {
+            return;
+        }
+        ui.set_account_busy(false);
+        ui.set_device_auth_busy(false);
+        ui.set_device_auth_code("".into());
+        ui.set_device_auth_url("".into());
+        if clear_saved {
+            app.borrow_mut().account_channels.clear();
+            edit_library(&ui, &app, |library| {
+                library.device_auth = None;
+            });
+            ui.set_account_connected(false);
+            ui.set_account_name("".into());
+        }
+        ui.set_account_message(message);
+    });
+
+    let (target, app) = (window.as_weak(), state.clone());
     window.on_account_result(move |request, status, name, channels| {
         let Some(ui) = target.upgrade() else { return };
         if request != app.borrow().account_request {
@@ -645,11 +697,10 @@ fn start_device_auth(ui: &YTRustWindow, state: &State) {
     if ui.get_device_auth_busy() {
         return;
     }
-    let gen = state.borrow().device_auth_generation.fetch_add(1, Ordering::Relaxed) + 1;
+    let auth_gen = state.borrow().device_auth_generation.fetch_add(1, Ordering::Relaxed) + 1;
     ui.set_device_auth_busy(true);
     ui.set_account_message("".into());
     let target = ui.as_weak();
-    let state_weak = Rc::downgrade(state);
     let check = state.borrow().device_auth_generation.clone();
     let _ = std::thread::Builder::new()
         .name("ytrust-device-auth".into())
@@ -658,18 +709,16 @@ fn start_device_auth(ui: &YTRustWindow, state: &State) {
                 Ok(c) => c,
                 Err(err) => {
                     let _ = target.upgrade_in_event_loop(move |ui| {
-                        if check.load(Ordering::Relaxed) == gen {
-                            ui.set_device_auth_busy(false);
-                            ui.set_account_message(err.into());
-                        }
+                        ui.invoke_device_auth_failed(auth_gen as i32, false, err.into());
                     });
                     return;
                 }
             };
             let user_code = code.user_code.clone();
             let verify_url = code.verification_url.clone();
+            let check_code = check.clone();
             let _ = target.upgrade_in_event_loop(move |ui| {
-                if check.load(Ordering::Relaxed) == gen {
+                if check_code.load(Ordering::Relaxed) == auth_gen {
                     ui.set_device_auth_code(user_code.into());
                     ui.set_device_auth_url(verify_url.into());
                 }
@@ -680,7 +729,7 @@ fn start_device_auth(ui: &YTRustWindow, state: &State) {
                 + std::time::Duration::from_secs(code.expires_in.min(900));
             while std::time::Instant::now() < deadline {
                 std::thread::sleep(std::time::Duration::from_secs(interval));
-                if check.load(Ordering::Relaxed) != gen {
+                if check.load(Ordering::Relaxed) != auth_gen {
                     return;
                 }
                 match auth::poll_login(&code) {
@@ -688,54 +737,31 @@ fn start_device_auth(ui: &YTRustWindow, state: &State) {
                     PollResult::SlowDown => interval = (interval + 2).min(15),
                     PollResult::Failed(msg) => {
                         let _ = target.upgrade_in_event_loop(move |ui| {
-                            if check.load(Ordering::Relaxed) == gen {
-                                ui.set_device_auth_busy(false);
-                                ui.set_device_auth_code("".into());
-                                ui.set_device_auth_url("".into());
-                                ui.set_account_message(msg.into());
-                            }
+                            ui.invoke_device_auth_failed(auth_gen as i32, false, msg.into());
                         });
                         return;
                     }
                     PollResult::Approved(stored) => {
                         let channels = auth::fetch_subscriptions(&stored.access_token);
-                        let name = stored
-                            .account
-                            .as_ref()
-                            .map(|a| a.name.clone())
-                            .unwrap_or_else(|| "YouTube account".into());
-                        let state_weak = state_weak.clone();
+                        let stored_json = serde_json::to_string(&stored).unwrap_or_default();
+                        let channels_json = serde_json::to_string(&channels).unwrap_or_else(|_| "[]".into());
                         let _ = target.upgrade_in_event_loop(move |ui| {
-                            if check.load(Ordering::Relaxed) != gen {
-                                return;
-                            }
-                            if let Some(app) = state_weak.upgrade() {
-                                app.borrow_mut().account_channels = channels;
-                                edit_library(&ui, &app, |library| {
-                                    library.device_auth = Some(stored);
-                                });
-                                if matches!(ui.get_screen(), Screen::Home | Screen::Following) {
-                                    reload(&ui, &app);
-                                }
-                            }
-                            ui.set_device_auth_busy(false);
-                            ui.set_device_auth_code("".into());
-                            ui.set_device_auth_url("".into());
-                            ui.set_account_connected(true);
-                            ui.set_account_name(name.into());
-                            ui.set_account_message("".into());
+                            ui.invoke_device_auth_completed(
+                                auth_gen as i32,
+                                stored_json.into(),
+                                channels_json.into(),
+                            );
                         });
                         return;
                     }
                 }
             }
             let _ = target.upgrade_in_event_loop(move |ui| {
-                if check.load(Ordering::Relaxed) == gen {
-                    ui.set_device_auth_busy(false);
-                    ui.set_device_auth_code("".into());
-                    ui.set_device_auth_url("".into());
-                    ui.set_account_message("Reconnect your YouTube account".into());
-                }
+                ui.invoke_device_auth_failed(
+                    auth_gen as i32,
+                    false,
+                    "Reconnect your YouTube account".into(),
+                );
             });
         });
 }
@@ -745,10 +771,8 @@ fn restore_device_auth(
     state: &State,
     mut stored: ytrust_mobile_core::entities::StoredAuth,
 ) {
-    let gen = state.borrow().device_auth_generation.fetch_add(1, Ordering::Relaxed) + 1;
-    let check = state.borrow().device_auth_generation.clone();
+    let auth_gen = state.borrow().device_auth_generation.fetch_add(1, Ordering::Relaxed) + 1;
     let target = ui.as_weak();
-    let state_weak = Rc::downgrade(state);
     ui.set_account_busy(true);
     let _ = std::thread::Builder::new()
         .name("ytrust-device-restore".into())
@@ -757,43 +781,26 @@ fn restore_device_auth(
             let Ok(Some(token)) = refreshed else {
                 let revoked = matches!(refreshed, Ok(None));
                 let _ = target.upgrade_in_event_loop(move |ui| {
-                    if check.load(Ordering::Relaxed) != gen {
-                        return;
-                    }
-                    ui.set_account_busy(false);
-                    if revoked {
-                        if let Some(app) = state_weak.upgrade() {
-                            app.borrow_mut().account_channels.clear();
-                            edit_library(&ui, &app, |lib| lib.device_auth = None);
-                        }
-                        ui.set_account_connected(false);
-                        ui.set_account_name("".into());
-                        ui.set_account_message("Reconnect your YouTube account".into());
-                    }
+                    let msg = if revoked {
+                        "Reconnect your YouTube account"
+                    } else {
+                        ""
+                    };
+                    ui.invoke_device_auth_failed(auth_gen as i32, revoked, msg.into());
                 });
                 return;
             };
             let account = auth::fetch_account(&token).or_else(|| stored.account.clone());
-            stored.account = account.clone();
+            stored.account = account;
             let channels = auth::fetch_subscriptions(&token);
-            let name = account
-                .map(|a| a.name)
-                .unwrap_or_else(|| "YouTube account".into());
+            let stored_json = serde_json::to_string(&stored).unwrap_or_default();
+            let channels_json = serde_json::to_string(&channels).unwrap_or_else(|_| "[]".into());
             let _ = target.upgrade_in_event_loop(move |ui| {
-                if check.load(Ordering::Relaxed) != gen {
-                    return;
-                }
-                if let Some(app) = state_weak.upgrade() {
-                    app.borrow_mut().account_channels = channels;
-                    edit_library(&ui, &app, |lib| lib.device_auth = Some(stored));
-                    if matches!(ui.get_screen(), Screen::Home | Screen::Following) {
-                        reload(&ui, &app);
-                    }
-                }
-                ui.set_account_busy(false);
-                ui.set_account_connected(true);
-                ui.set_account_name(name.into());
-                ui.set_account_message("".into());
+                ui.invoke_device_auth_completed(
+                    auth_gen as i32,
+                    stored_json.into(),
+                    channels_json.into(),
+                );
             });
         });
 }
