@@ -5,7 +5,10 @@ use serde::Serialize;
 mod android;
 
 #[cfg(target_os = "android")]
-pub use android::{append, describe, listen, open, set_comments, set_extras, set_stream, update_saved};
+pub use android::{
+    append, close, describe, listen, open, restore, set_comments, set_extras, set_stream,
+    toggle_play, update_saved,
+};
 
 #[derive(Serialize)]
 struct Track<'a> {
@@ -71,3 +74,12 @@ pub fn set_stream(_: i32, _: &str, _: &str) {}
 
 #[cfg(not(target_os = "android"))]
 pub fn set_comments(_: i32, _: &str, _: &str) {}
+
+#[cfg(not(target_os = "android"))]
+pub fn restore(_: i32) {}
+
+#[cfg(not(target_os = "android"))]
+pub fn toggle_play(_: i32) {}
+
+#[cfg(not(target_os = "android"))]
+pub fn close(_: i32) {}

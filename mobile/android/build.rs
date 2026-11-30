@@ -4,6 +4,9 @@ use std::{env, fs, path::PathBuf, process::Command};
 fn main() {
     slint_build::compile("src/app/ui.slint").expect("cannot compile the YTRust interface");
 
+    println!("cargo:rerun-if-changed=src/app/theme.slint");
+    println!("cargo:rerun-if-changed=src/features/player/ui/Theme.java");
+    println!("cargo:rerun-if-changed=src/features/player/ui/VectorIcon.java");
     println!("cargo:rerun-if-changed=src/features/player/ui/StreamEngine.java");
     println!("cargo:rerun-if-changed=src/features/player/ui/VideoPlayer.java");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("android") {
@@ -15,6 +18,8 @@ fn main() {
     fs::create_dir_all(&classes).expect("cannot create the Java class directory");
     let jar = android_build::android_jar(None).expect("Android SDK platform is missing");
     run(JavaBuild::new()
+        .file("src/features/player/ui/Theme.java")
+        .file("src/features/player/ui/VectorIcon.java")
         .file("src/features/player/ui/StreamEngine.java")
         .file("src/features/player/ui/VideoPlayer.java")
         .class_path(&jar)

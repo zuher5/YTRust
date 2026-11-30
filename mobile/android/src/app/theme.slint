@@ -1,0 +1,37 @@
+export global Theme {
+    // Colors
+    out property <color> bg: #151619;
+    out property <color> surface: #1f2026;
+    out property <color> surface-pressed: #2c2d35;
+    out property <color> surface-selected: #2a1d22;
+    out property <color> disabled-bg: #1d1e23;
+    out property <color> switch-track-off: #3a3b45;
+    out property <color> accent: #f36b82;
+    out property <color> accent-strong: #c8203c;
+    out property <color> accent-strong-pressed: #ac1f36;
+    out property <color> text: #f6f6fa;
+    out property <color> text-2: #c3c2ce;
+    out property <color> text-3: #9294a0;
+    out property <color> danger: #ff9cac;
+    out property <color> border: #2c2d35;
+    out property <color> badge-bg: #0e0f13ec;
+    out property <color> white: #ffffff;
+
+    // Radii
+    out property <length> radius-s: 6px;
+    out property <length> radius-m: 10px;
+    out property <length> radius-l: 14px;
+    out property <length> radius-pill: 18px;
+
+    // Typography (scaled by Android system fontScale)
+    in-out property <float> font-scale: 1.0;
+    out property <length> font-xs: 12px * font-scale;
+    out property <length> font-s: 13px * font-scale;
+    out property <length> font-m: 15px * font-scale;
+    out property <length> font-l: 17px * font-scale;
+    out property <length> font-xl: 21px * font-scale;
+
+    out property <int> weight-regular: 400;
+    out property <int> weight-medium: 600;
+    out property <int> weight-bold: 700;
+}

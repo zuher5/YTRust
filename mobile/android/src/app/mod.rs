@@ -40,6 +40,7 @@ struct AppState {
     account_request: i32,
     account_channels: Vec<Channel>,
     device_auth_generation: Arc<AtomicU64>,
+    notice_timer: slint::Timer,
     _deep_link_sub: Option<rustferry::app_events::Subscription>,
 }
 
@@ -106,6 +107,10 @@ pub fn run() -> Result<(), slint::PlatformError> {
         ))
         .into(),
     );
+    window.set_app_version(env!("CARGO_PKG_VERSION").into());
+    window
+        .global::<Theme>()
+        .set_font_scale(crate::shared::font_scale());
     select_language(&window, library.language, device_language);
     window.set_thumbnails(library.thumbnails);
     window.set_audio_only(library.audio_only);
@@ -115,6 +120,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let reconnect = library.connected_account;
     let stored_device_auth = library.device_auth.clone();
     window.set_videos(Rc::new(VecModel::<VideoRow>::default()).into());
+    sync_recent_searches(&window, &library.recent_searches);
     if !storage_writable {
         window.set_notice("Local library is unavailable".into());
     }
@@ -134,6 +140,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         account_request: 0,
         account_channels: Vec::new(),
         device_auth_generation: Arc::new(AtomicU64::new(0)),
+        notice_timer: slint::Timer::default(),
         _deep_link_sub: None,
     }));
     bind_navigation(&window, &state);
@@ -218,13 +225,14 @@ fn bind_navigation(window: &YTRustWindow, state: &State) {
             return;
         }
         if input.contains("://") || input.starts_with("www.") {
-            ui.set_notice("Enter a YouTube video link".into());
+            show_notice(&ui, &app, "Enter a YouTube video link");
             return;
         }
         ui.set_notice("".into());
         let query: String = input.chars().take(200).collect();
         app.borrow_mut().query = query.clone();
         edit_library(&ui, &app, |library| library.searched(query));
+        sync_recent_searches(&ui, &app.borrow().library.recent_searches);
         reload(&ui, &app);
     });
 
@@ -318,6 +326,8 @@ fn bind_player(window: &YTRustWindow, state: &State) {
             };
             if kind == 3 {
                 state.playback = None;
+                drop(state);
+                ui.set_mini_visible(false);
                 return;
             }
             (
@@ -358,6 +368,22 @@ fn bind_player(window: &YTRustWindow, state: &State) {
                 let enabled = id.as_str() == "1";
                 edit_library(&ui, &app, |library| library.captions_enabled = enabled);
                 ui.set_captions_enabled(enabled);
+                return;
+            }
+            9 => {
+                if let Ok(info) = serde_json::from_str::<serde_json::Value>(&id) {
+                    let title = info.get("title").and_then(|v| v.as_str()).unwrap_or("");
+                    let channel = info.get("channel").and_then(|v| v.as_str()).unwrap_or("");
+                    let playing = info.get("playing").and_then(|v| v.as_bool()).unwrap_or(false);
+                    ui.set_mini_title(title.into());
+                    ui.set_mini_channel(channel.into());
+                    ui.set_mini_playing(playing);
+                    ui.set_mini_visible(true);
+                }
+                return;
+            }
+            10 => {
+                ui.set_mini_playing(id.as_str() == "1");
                 return;
             }
             _ => {}
@@ -414,6 +440,40 @@ fn bind_player(window: &YTRustWindow, state: &State) {
         let tracks = player::tracks(&extra, |id| state.library.is_saved(id));
         playback.videos.extend(extra);
         player::append(playback.number, &tracks, ui.get_has_more(), failed);
+    });
+
+    let (target, app) = (window.as_weak(), state.clone());
+    window.on_restore_player(move || {
+        let Some(ui) = target.upgrade() else { return };
+        if let Some(number) = app.borrow().playback.as_ref().map(|p| p.number) {
+            ui.set_mini_visible(false);
+            player::restore(number);
+        }
+    });
+
+    let (target, app) = (window.as_weak(), state.clone());
+    window.on_toggle_mini_play(move || {
+        let Some(_) = target.upgrade() else { return };
+        if let Some(number) = app.borrow().playback.as_ref().map(|p| p.number) {
+            player::toggle_play(number);
+        }
+    });
+
+    let (target, app) = (window.as_weak(), state.clone());
+    window.on_close_mini_player(move || {
+        let Some(ui) = target.upgrade() else { return };
+        ui.set_mini_visible(false);
+        if let Some(number) = app.borrow().playback.as_ref().map(|p| p.number) {
+            player::close(number);
+        }
+    });
+
+    let (target, app) = (window.as_weak(), state.clone());
+    window.on_dismiss_notice(move || {
+        if let Some(ui) = target.upgrade() {
+            app.borrow().notice_timer.stop();
+            ui.set_notice("".into());
+        }
     });
 }
 
@@ -879,9 +939,19 @@ fn reload(ui: &YTRustWindow, state: &State) {
         if screen == Screen::Following {
             let channels = following_channels(&state)
                 .into_iter()
-                .map(|channel| ChannelRow {
-                    id: channel.id.clone().into(),
-                    name: channel.name.clone().into(),
+                .map(|channel| {
+                    let badge = channel
+                        .name
+                        .trim()
+                        .chars()
+                        .next()
+                        .map(|c| c.to_uppercase().to_string())
+                        .unwrap_or_default();
+                    ChannelRow {
+                        id: channel.id.clone().into(),
+                        name: channel.name.clone().into(),
+                        badge: badge.into(),
+                    }
                 })
                 .collect::<Vec<_>>();
             ui.set_channels(Rc::new(VecModel::from(channels)).into());
@@ -1243,6 +1313,7 @@ fn open_player(
         });
         (number, tracks, prefs)
     };
+    ui.set_mini_visible(false);
     if player::open(
         number,
         &tracks,
@@ -1255,8 +1326,27 @@ fn open_player(
     .is_err()
     {
         state.borrow_mut().playback = None;
-        ui.set_notice("Could not open the player".into());
+        show_notice(ui, state, "Could not open the player");
     }
+}
+
+fn show_notice(ui: &YTRustWindow, state: &State, message: &str) {
+    ui.set_notice(message.into());
+    let target = ui.as_weak();
+    state.borrow().notice_timer.start(
+        slint::TimerMode::SingleShot,
+        std::time::Duration::from_secs(3),
+        move || {
+            if let Some(ui) = target.upgrade() {
+                ui.set_notice("".into());
+            }
+        },
+    );
+}
+
+fn sync_recent_searches(ui: &YTRustWindow, items: &[String]) {
+    let rows: Vec<slint::SharedString> = items.iter().take(10).map(Into::into).collect();
+    ui.set_recent_searches(Rc::new(VecModel::from(rows)).into());
 }
 
 fn load_video_stream(ui: &YTRustWindow, number: i32, id: String) {

@@ -925,6 +925,26 @@
     "Picture-in-picture": "Picture-in-picture",
     "Loading stream…": "Memuat stream…",
     "Auto": "Otomatis",
-    "Off": "Mati"
+    "Off": "Mati",
+    "Account": "Akun",
+    "Playback": "Pemutaran",
+    "About": "Tentang",
+    "Built with Rust & Slint": "Dibangun dengan Rust & Slint",
+    "Recent searches": "Pencarian terakhir",
+    "Clear": "Hapus",
+    "Show more": "Tampilkan lebih banyak",
+    "Minimize": "Minimalkan",
+    "Close player": "Tutup pemutar",
+    "Thumbnails": "Thumbnail",
+    "Show video thumbnails": "Tampilkan thumbnail video",
+    "Play audio stream without video": "Putar audio saja tanpa video",
+    "Show subtitles when available": "Tampilkan subtitle jika tersedia",
+    "Skip sponsor and promo segments": "Lewati segmen sponsor & promosi",
+    "Replace clickbait titles": "Ganti judul clickbait",
+    "Replace clickbait thumbnails": "Ganti thumbnail clickbait",
+    "Show dislike counts": "Tampilkan jumlah dislike",
+    "Load more": "Muat lagi",
+    "Playing": "Memutar",
+    "Paused": "Dijeda"
   }
 }

@@ -167,6 +167,42 @@ pub fn set_comments(session: i32, id: &str, packet: &str) {
     });
 }
 
+pub fn restore(session: i32) {
+    let _ = with_application_class(CLASS, |env, activity, class| {
+        env.call_static_method(
+            class,
+            jni_str!("restore"),
+            jni_sig!("(Landroid/app/Activity;I)V"),
+            &[JValue::Object(activity), JValue::Int(session)],
+        )?;
+        Ok(())
+    });
+}
+
+pub fn toggle_play(session: i32) {
+    let _ = with_application_class(CLASS, |env, activity, class| {
+        env.call_static_method(
+            class,
+            jni_str!("togglePlay"),
+            jni_sig!("(Landroid/app/Activity;I)V"),
+            &[JValue::Object(activity), JValue::Int(session)],
+        )?;
+        Ok(())
+    });
+}
+
+pub fn close(session: i32) {
+    let _ = with_application_class(CLASS, |env, activity, class| {
+        env.call_static_method(
+            class,
+            jni_str!("close"),
+            jni_sig!("(Landroid/app/Activity;I)V"),
+            &[JValue::Object(activity), JValue::Int(session)],
+        )?;
+        Ok(())
+    });
+}
+
 #[unsafe(no_mangle)]
 extern "system" fn Java_io_github_zuher5_ytrust_VideoPlayer_event<'local>(
     mut env: EnvUnowned<'local>,
