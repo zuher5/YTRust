@@ -28,6 +28,7 @@ BUILD_RC=$?
 set -e
 if [[ $BUILD_RC -ne 0 ]]; then
   echo "cargo-ferry build failed (exit $BUILD_RC): $BUILD_JSON" >&2
+  find "$MOBILE_DIR/target/ferry" -name '*.log' -exec sh -c 'echo "=== $1 ==="; tail -n 100 "$1"' _ {} \; >&2 || true
   exit $BUILD_RC
 fi
 
