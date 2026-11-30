@@ -21,8 +21,23 @@ INPUTS_DIR="$MOBILE_DIR/target/google-play"
 GOOGLE_PROJECT="$MOBILE_DIR/google-play"
 mkdir -p "$INPUTS_DIR"
 
+set +e
 BUILD_JSON="$("$CARGO_FERRY" --json build android --release --project-dir "$MOBILE_DIR")"
+BUILD_RC=$?
+set -e
+if [[ $BUILD_RC -ne 0 ]]; then
+  echo "cargo-ferry build failed (exit $BUILD_RC): $BUILD_JSON" >&2
+  exit $BUILD_RC
+fi
+
+set +e
 PLAN_JSON="$("$CARGO_FERRY" --json --dry-run build android --release --project-dir "$MOBILE_DIR")"
+PLAN_RC=$?
+set -e
+if [[ $PLAN_RC -ne 0 ]]; then
+  echo "cargo-ferry dry-run plan failed (exit $PLAN_RC): $PLAN_JSON" >&2
+  exit $PLAN_RC
+fi
 
 eval "$(python3 - "$BUILD_JSON" "$PLAN_JSON" <<'PY'
 import json, os, shlex, sys
