@@ -325,8 +325,8 @@ component VideoCard inherits Rectangle {
     }
 }
 
-export component StreamTube inherits Window {
-    title: "Stream Tube";
+export component YTRustWindow inherits Window {
+    title: "YTRust";
     min-width: 288px;
     min-height: 300px;
     preferred-width: 412px;
@@ -360,6 +360,11 @@ export component StreamTube inherits Window {
     in property <bool> account-busy;
     in property <string> account-name;
     in property <string> account-message;
+    in property <string> device-auth-code;
+    in property <string> device-auth-url;
+    in property <bool> device-auth-busy;
+    in property <bool> audio-only;
+    in property <bool> captions-enabled;
     in-out property <string> search-query;
     in-out property <int> category: 0;
     in-out property <bool> history-mode: false;
@@ -390,6 +395,11 @@ export component StreamTube inherits Window {
     callback refresh-account;
     callback disconnect-account;
     callback account-result(int, int, string, string);
+    callback start-device-auth;
+    callback open-device-auth;
+    callback cancel-device-auth;
+    callback toggle-audio-only;
+    callback toggle-captions;
 
     content-focus := FocusScope {
         width: 0px;
@@ -420,13 +430,6 @@ export component StreamTube inherits Window {
                 description: UiText.tr("Back");
                 pressed => { content-focus.focus(); root.back(); }
             }
-            if !root.auxiliary: Image {
-                source: @image-url("../../assets/icon.png");
-                width: 32px;
-                height: 32px;
-                y: (parent.height - self.height) / 2;
-                image-fit: contain;
-            }
             Text {
                 horizontal-stretch: 1;
                 text: root.screen == Screen.settings ? (UiText.tr("Settings"))
@@ -437,7 +440,7 @@ export component StreamTube inherits Window {
                     : root.screen == Screen.shorts ? UiText.tr("Shorts")
                     : root.screen == Screen.following ? (UiText.tr("Subscriptions"))
                     : root.screen == Screen.library ? (UiText.tr("Library"))
-                    : "Stream Tube";
+                    : "YTRust";
                 color: #faf9fb;
                 font-size: 21px;
                 font-weight: 750;
@@ -598,13 +601,45 @@ export component StreamTube inherits Window {
                     active: !root.account-busy;
                     pressed => { root.authorize-account(); }
                 }
+                if !root.account-connected && root.device-auth-code == "": Action {
+                    label: root.device-auth-busy ? (UiText.tr("Waiting for sign-in…"))
+                        : (UiText.tr("Sign in with code"));
+                    accent: !root.account-available;
+                    active: !root.device-auth-busy;
+                    pressed => { root.start-device-auth(); }
+                }
+                if root.device-auth-code != "": VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: UiText.tr("Enter code at youtube.com/activate") + ": " + root.device-auth-code;
+                        color: #ff9cac;
+                        font-size: 14px;
+                        font-weight: 700;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        height: 44px;
+                        Action {
+                            horizontal-stretch: 1;
+                            accent: true;
+                            label: UiText.tr("Open youtube.com/activate");
+                            pressed => { root.open-device-auth(); }
+                        }
+                        Action {
+                            width: 96px;
+                            label: UiText.tr("Back");
+                            pressed => { root.cancel-device-auth(); }
+                        }
+                    }
+                }
                 if root.account-connected: HorizontalLayout {
                     spacing: 6px;
                     height: 44px;
                     Action {
                         horizontal-stretch: 1;
                         label: UiText.tr("Refresh");
-                        active: !root.account-busy;
+                        active: !root.account-busy && !root.device-auth-busy;
                         pressed => { root.refresh-account(); }
                     }
                     Action {
@@ -613,9 +648,8 @@ export component StreamTube inherits Window {
                         pressed => { root.disconnect-account(); }
                     }
                 }
-                if !root.account-available || root.account-message != "": Text {
-                    text: root.account-message != "" ? UiText.tr(root.account-message)
-                        : (UiText.tr("Google Play services are required"));
+                if root.account-message != "": Text {
+                    text: UiText.tr(root.account-message);
                     wrap: word-wrap;
                     color: #c3c2ce;
                     font-size: 13px;
@@ -635,6 +669,17 @@ export component StreamTube inherits Window {
                     label: root.thumbnails ? (UiText.tr("Thumbnails on"))
                         : (UiText.tr("Thumbnails off"));
                     pressed => { root.toggle-thumbnails(); }
+                }
+                Action {
+                    label: root.audio-only ? (UiText.tr("Audio only on"))
+                        : (UiText.tr("Audio only off"));
+                    selected: root.audio-only;
+                    pressed => { root.toggle-audio-only(); }
+                }
+                Action {
+                    label: UiText.tr("Captions") + (root.captions-enabled ? "  ✓" : "");
+                    selected: root.captions-enabled;
+                    pressed => { root.toggle-captions(); }
                 }
                 Text {
                     text: UiText.tr("SponsorBlock & DeArrow");
@@ -664,7 +709,7 @@ export component StreamTube inherits Window {
                     pressed => { root.toggle-extra(3); }
                 }
                 Text {
-                    text: "Stream Tube 0.1.0";
+                    text: "YTRust 1.0.3-ytrust";
                     color: #faf9fb;
                     font-size: 16px;
                     font-weight: 700;

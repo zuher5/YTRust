@@ -15,8 +15,8 @@ fn android_main(android_app: slint::android::AndroidApp) {
 
     match outcome {
         Ok(Ok(())) => {}
-        Ok(Err(error)) => eprintln!("Stream Tube: {error}"),
-        Err(_) => eprintln!("Stream Tube stopped after a native callback panicked"),
+        Ok(Err(error)) => eprintln!("YTRust: {error}"),
+        Err(_) => eprintln!("YTRust stopped after a native callback panicked"),
     }
 }
 

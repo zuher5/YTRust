@@ -1,7 +1,7 @@
 use super::{Category, Client, Page, is_channel_id, is_video_id};
 use crate::{
     entities::{Channel, Video},
-    shared::i18n::Language,
+    i18n::Language,
 };
 use std::collections::HashSet;
 

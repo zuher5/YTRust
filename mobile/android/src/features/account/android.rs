@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 type Listener = dyn Fn(i32, i32, String, String) + Send + Sync + 'static;
 static LISTENER: Mutex<Option<Arc<Listener>>> = Mutex::new(None);
-const CLASS: &str = "io.github.shiroksh.streamtube.AccountAuthorization";
+const CLASS: &str = "io.github.zuher5.ytrust.AccountAuthorization";
 
 pub fn listen(callback: impl Fn(i32, i32, String, String) + Send + Sync + 'static) {
     if let Ok(mut listener) = LISTENER.lock() {
@@ -58,7 +58,7 @@ pub fn cancel() {
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_shiroksh_streamtube_AccountAuthorization_deliver<'local>(
+extern "system" fn Java_io_github_zuher5_ytrust_AccountAuthorization_deliver<'local>(
     mut env: EnvUnowned<'local>,
     _class: jni::objects::JClass<'local>,
     request: i32,

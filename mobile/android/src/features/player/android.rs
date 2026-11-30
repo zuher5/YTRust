@@ -1,5 +1,6 @@
 #![allow(unsafe_code)]
 
+use super::PlayerPrefs;
 use crate::shared::{
     android::with_application_class,
     i18n::{Language, player_labels},
@@ -7,7 +8,7 @@ use crate::shared::{
 use jni::{EnvUnowned, JValue, jni_sig, jni_str, objects::JString};
 use std::sync::{Arc, Mutex};
 
-const CLASS: &str = "io.github.shiroksh.streamtube.VideoPlayer";
+const CLASS: &str = "io.github.zuher5.ytrust.VideoPlayer";
 type Listener = dyn Fn(i32, i32, String) + Send + Sync + 'static;
 static LISTENER: Mutex<Option<Arc<Listener>>> = Mutex::new(None);
 
@@ -24,16 +25,19 @@ pub fn open(
     language: Language,
     shorts: bool,
     more: bool,
+    prefs: &PlayerPrefs,
 ) -> Result<(), String> {
     let first = i32::try_from(first).map_err(|error| error.to_string())?;
+    let prefs_json = serde_json::to_string(prefs).map_err(|error| error.to_string())?;
     with_application_class(CLASS, |env, activity, class| {
         let queue = env.new_string(queue)?;
         let labels = env.new_string(player_labels(language))?;
         let code = env.new_string(language.code())?;
+        let prefs = env.new_string(&prefs_json)?;
         env.call_static_method(
             class,
             jni_str!("open"),
-            jni_sig!("(Landroid/app/Activity;ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;ZZ)V"),
+            jni_sig!("(Landroid/app/Activity;ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;ZZLjava/lang/String;)V"),
             &[
                 JValue::Object(activity),
                 JValue::Int(session),
@@ -43,6 +47,7 @@ pub fn open(
                 JValue::Object(&labels),
                 JValue::Bool(shorts),
                 JValue::Bool(more),
+                JValue::Object(&prefs),
             ],
         )?;
         Ok(())
@@ -124,8 +129,46 @@ pub fn set_extras(session: i32, id: &str, packet: &str) {
     });
 }
 
+pub fn set_stream(session: i32, id: &str, packet: &str) {
+    let _ = with_application_class(CLASS, |env, activity, class| {
+        let id = env.new_string(id)?;
+        let packet = env.new_string(packet)?;
+        env.call_static_method(
+            class,
+            jni_str!("setStream"),
+            jni_sig!("(Landroid/app/Activity;ILjava/lang/String;Ljava/lang/String;)V"),
+            &[
+                JValue::Object(activity),
+                JValue::Int(session),
+                JValue::Object(&id),
+                JValue::Object(&packet),
+            ],
+        )?;
+        Ok(())
+    });
+}
+
+pub fn set_comments(session: i32, id: &str, packet: &str) {
+    let _ = with_application_class(CLASS, |env, activity, class| {
+        let id = env.new_string(id)?;
+        let packet = env.new_string(packet)?;
+        env.call_static_method(
+            class,
+            jni_str!("setComments"),
+            jni_sig!("(Landroid/app/Activity;ILjava/lang/String;Ljava/lang/String;)V"),
+            &[
+                JValue::Object(activity),
+                JValue::Int(session),
+                JValue::Object(&id),
+                JValue::Object(&packet),
+            ],
+        )?;
+        Ok(())
+    });
+}
+
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_github_shiroksh_streamtube_VideoPlayer_event<'local>(
+extern "system" fn Java_io_github_zuher5_ytrust_VideoPlayer_event<'local>(
     mut env: EnvUnowned<'local>,
     _class: jni::objects::JClass<'local>,
     session: i32,
