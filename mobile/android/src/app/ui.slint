@@ -313,8 +313,7 @@ component NavigationItem inherits Rectangle {
 
     horizontal-stretch: 1;
     height: 56px;
-    border-radius: Theme.radius;
-    background: root.selected ? Theme.selected : (touch.pressed ? Theme.selected : transparent);
+    background: touch.pressed ? Theme.selected : transparent;
     border-color: Theme.accent;
     border-width: keyboard.has-focus ? 2px : 0px;
     accessible-role: button;
@@ -324,20 +323,20 @@ component NavigationItem inherits Rectangle {
         alignment: center;
         spacing: 3px;
         Rectangle {
-            height: 22px;
+            height: 24px;
             Symbol {
-                width: 22px;
-                height: 22px;
+                width: 24px;
+                height: 24px;
                 x: (parent.width - self.width) / 2;
                 glyph: root.glyph;
-                tint: root.selected ? Theme.accent : Theme.text-2;
+                tint: root.selected ? Theme.accent : Theme.text-3;
             }
         }
         Text {
             text: root.label;
             font-size: Theme.f-meta;
-            font-weight: root.selected ? Theme.w-bold : Theme.w-regular;
-            color: root.selected ? Theme.text : Theme.text-2;
+            font-weight: Theme.w-regular;
+            color: root.selected ? Theme.accent : Theme.text-3;
             horizontal-alignment: center;
             overflow: elide;
         }
@@ -628,9 +627,9 @@ export component YTRustWindow inherits Window {
         padding-right: 12px + root.safe-area-insets.right;
         spacing: 8px;
 
-        // Header
+        // Header — 56dp, latar bg tanpa elevasi (UI_SPEC Layar 1)
         HorizontalLayout {
-            height: 48px;
+            height: 56px;
             spacing: 4px;
 
             if root.auxiliary: IconButton {
@@ -651,7 +650,7 @@ export component YTRustWindow inherits Window {
                     : "YTRust";
                 color: Theme.text;
                 font-size: Theme.f-display;
-                font-weight: Theme.w-bold;
+                font-weight: Theme.w-regular;
                 overflow: elide;
                 vertical-alignment: center;
             }
@@ -666,7 +665,7 @@ export component YTRustWindow inherits Window {
                 pressed => { root.navigate(Screen.search); }
             }
             if root.screen != Screen.settings && root.screen != Screen.language: IconButton {
-                glyph: Glyph.settings;
+                glyph: Glyph.more-vert;
                 description: UiText.tr("Settings");
                 pressed => { content-focus.focus(); root.navigate(Screen.settings); }
             }
@@ -1165,36 +1164,44 @@ export component YTRustWindow inherits Window {
 
         Rectangle {
             height: 1px;
-            background: Theme.border;
+            background: Theme.separator;
         }
 
-        // Bottom Navigation
-        HorizontalLayout {
+        // Bottom Navigation — 5 item, latar card, aktif accent tanpa background
+        Rectangle {
             height: 56px;
-            spacing: 4px;
-            NavigationItem {
-                glyph: Glyph.home;
-                label: UiText.tr("Home");
-                selected: root.tab == Screen.home;
-                pressed => { content-focus.focus(); root.navigate(Screen.home); }
-            }
-            NavigationItem {
-                glyph: Glyph.shorts;
-                label: UiText.tr("Shorts");
-                selected: root.tab == Screen.shorts;
-                pressed => { content-focus.focus(); root.navigate(Screen.shorts); }
-            }
-            NavigationItem {
-                glyph: Glyph.subscriptions;
-                label: UiText.tr("Subscriptions");
-                selected: root.tab == Screen.following;
-                pressed => { content-focus.focus(); root.navigate(Screen.following); }
-            }
-            NavigationItem {
-                glyph: Glyph.video-library;
-                label: UiText.tr("Library");
-                selected: root.tab == Screen.library;
-                pressed => { content-focus.focus(); root.navigate(Screen.library); }
+            background: Theme.card;
+            HorizontalLayout {
+                NavigationItem {
+                    glyph: Glyph.home;
+                    label: UiText.tr("Home");
+                    selected: root.tab == Screen.home;
+                    pressed => { content-focus.focus(); root.navigate(Screen.home); }
+                }
+                NavigationItem {
+                    glyph: Glyph.shorts;
+                    label: UiText.tr("Shorts");
+                    selected: root.tab == Screen.shorts;
+                    pressed => { content-focus.focus(); root.navigate(Screen.shorts); }
+                }
+                NavigationItem {
+                    glyph: Glyph.subscriptions;
+                    label: UiText.tr("Subscriptions");
+                    selected: root.tab == Screen.following;
+                    pressed => { content-focus.focus(); root.navigate(Screen.following); }
+                }
+                NavigationItem {
+                    glyph: Glyph.video-library;
+                    label: UiText.tr("Library");
+                    selected: root.tab == Screen.library;
+                    pressed => { content-focus.focus(); root.navigate(Screen.library); }
+                }
+                NavigationItem {
+                    glyph: Glyph.settings;
+                    label: UiText.tr("Settings");
+                    selected: root.tab == Screen.settings;
+                    pressed => { content-focus.focus(); root.navigate(Screen.settings); }
+                }
             }
         }
     }
