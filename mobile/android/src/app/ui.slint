@@ -1,6 +1,7 @@
 import { LineEdit, ListView, ScrollView, Palette } from "std-widgets.slint";
 import { Theme } from "./theme.slint";
 import { Glyph, Symbol } from "./components/Icons.slint";
+import { Tab, TabBar } from "./components/Tab.slint";
 
 export { Theme }
 
@@ -123,46 +124,6 @@ component SecondaryButton inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.active;
-        clicked => { root.pressed(); }
-    }
-}
-
-component Chip inherits Rectangle {
-    in property <string> label;
-    in property <bool> selected;
-    callback pressed;
-
-    height: 36px;
-    min-width: label-text.preferred-width + 28px;
-    border-radius: Theme.radius;
-    background: root.selected ? Theme.selected
-        : (touch.pressed ? Theme.selected : Theme.card);
-    border-color: keyboard.has-focus || root.selected ? Theme.accent : transparent;
-    border-width: keyboard.has-focus ? 2px : (root.selected ? 1.5px : 0px);
-    accessible-role: button;
-    accessible-label: root.label;
-
-    label-text := Text {
-        x: 14px;
-        width: parent.width - 28px;
-        height: parent.height;
-        text: root.label;
-        color: root.selected ? Theme.accent : Theme.text-2;
-        font-size: Theme.f-body;
-        font-weight: root.selected ? Theme.w-bold : Theme.w-regular;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-    keyboard := FocusScope {
-        key-pressed(event) => {
-            if (event.text == Key.Return || event.text == " ") {
-                root.pressed();
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
         clicked => { root.pressed(); }
     }
 }
@@ -711,58 +672,47 @@ export component YTRustWindow inherits Window {
             }
         }
 
-        // Home category chips in horizontal ScrollView (no text clipping on any locale)
-        if root.screen == Screen.home: ScrollView {
-            height: 40px;
-            mouse-drag-pan-enabled: true;
-            viewport-width: chips-row.preferred-width;
-            chips-row := HorizontalLayout {
-                spacing: 8px;
-                padding-top: 2px;
-                padding-bottom: 2px;
-                Chip {
-                    label: root.personal-home ? UiText.tr("For you") : UiText.tr("All");
-                    selected: root.category == 0;
-                    pressed => { root.category = 0; root.reload(); }
-                }
-                Chip {
-                    label: UiText.tr("Music");
-                    selected: root.category == 1;
-                    pressed => { root.category = 1; root.reload(); }
-                }
-                Chip {
-                    label: UiText.tr("Games");
-                    selected: root.category == 2;
-                    pressed => { root.category = 2; root.reload(); }
-                }
-                Chip {
-                    label: UiText.tr("Tech");
-                    selected: root.category == 3;
-                    pressed => { root.category = 3; root.reload(); }
-                }
-                Chip {
-                    label: UiText.tr("Live");
-                    selected: root.category == 4;
-                    pressed => { root.category = 4; root.reload(); }
-                }
+        // Home category tabs (DESIGN_SYSTEM §5 Tab, scrollable)
+        if root.screen == Screen.home: TabBar {
+            Tab {
+                label: root.personal-home ? UiText.tr("For you") : UiText.tr("All");
+                selected: root.category == 0;
+                pressed => { root.category = 0; root.reload(); }
+            }
+            Tab {
+                label: UiText.tr("Music");
+                selected: root.category == 1;
+                pressed => { root.category = 1; root.reload(); }
+            }
+            Tab {
+                label: UiText.tr("Games");
+                selected: root.category == 2;
+                pressed => { root.category = 2; root.reload(); }
+            }
+            Tab {
+                label: UiText.tr("Tech");
+                selected: root.category == 3;
+                pressed => { root.category = 3; root.reload(); }
+            }
+            Tab {
+                label: UiText.tr("Live");
+                selected: root.category == 4;
+                pressed => { root.category = 4; root.reload(); }
             }
         }
 
-        // Subscriptions mode chips
-        if root.screen == Screen.following: HorizontalLayout {
-            height: 40px;
-            spacing: 8px;
-            Chip {
+        // Subscriptions mode tabs
+        if root.screen == Screen.following: TabBar {
+            Tab {
                 label: UiText.tr("Videos");
                 selected: !root.channels-mode;
                 pressed => { root.channels-mode = false; root.reload(); }
             }
-            Chip {
+            Tab {
                 label: UiText.tr("Channels");
                 selected: root.channels-mode;
                 pressed => { root.channels-mode = true; root.reload(); }
             }
-            Rectangle { horizontal-stretch: 1; }
         }
 
         if root.screen == Screen.following && !root.account-connected && root.account-available: PrimaryButton {
@@ -790,21 +740,18 @@ export component YTRustWindow inherits Window {
             }
         }
 
-        // Library mode chips
-        if root.screen == Screen.library: HorizontalLayout {
-            height: 40px;
-            spacing: 8px;
-            Chip {
+        // Library mode tabs
+        if root.screen == Screen.library: TabBar {
+            Tab {
                 label: UiText.tr("Saved");
                 selected: !root.history-mode;
                 pressed => { root.history-mode = false; root.reload(); }
             }
-            Chip {
+            Tab {
                 label: UiText.tr("History");
                 selected: root.history-mode;
                 pressed => { root.history-mode = true; root.reload(); }
             }
-            Rectangle { horizontal-stretch: 1; }
         }
 
         // Channel header action
