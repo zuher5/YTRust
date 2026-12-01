@@ -681,9 +681,8 @@ public final class VideoPlayer {
             HorizontalScrollView chaptersScroll = new HorizontalScrollView(activity);
             chaptersScroll.setHorizontalScrollBarEnabled(false);
             chaptersRow = new LinearLayout(activity);
-            chaptersRow.setOrientation(LinearLayout.HORIZONTAL);
-            chaptersScroll.addView(chaptersRow, new FrameLayout.LayoutParams(-2, -2));
-            chaptersSection.addView(chaptersScroll, new LinearLayout.LayoutParams(-1, -2));
+            chaptersRow.setOrientation(LinearLayout.VERTICAL);
+            chaptersSection.addView(chaptersRow, new LinearLayout.LayoutParams(-1, -2));
             metadata.addView(chaptersSection, new LinearLayout.LayoutParams(-1, -2));
 
             description = label("", 15, Theme.TEXT_2);
@@ -1115,6 +1114,8 @@ public final class VideoPlayer {
                 return;
             }
             chaptersSection.setVisibility(View.VISIBLE);
+            // Chapters: baris 56dp vertikal, timestamp 12sp text-3 + judul 14sp
+            // (UI_SPEC Layar 3). Thumbnail 72×40 belum ada di data chapters.
             for (int i = 0; i < chapters.length(); i++) {
                 JSONObject ch = chapters.optJSONObject(i);
                 if (ch == null) {
@@ -1125,14 +1126,15 @@ public final class VideoPlayer {
                 if (name.isEmpty()) {
                     continue;
                 }
-                Button chip = pillAction(activity, formatTime((long) start) + "  " + name);
-                chip.setTextSize(12);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Theme.dp(activity, 36));
-                if (chaptersRow.getChildCount() > 0) {
-                    lp.setMarginStart(Theme.dp(activity, 6));
-                }
-                chip.setOnClickListener(v -> seekTo(start));
-                chaptersRow.addView(chip, lp);
+                LinearLayout row = new LinearLayout(activity);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                TextView stamp = label(formatTime((long) start), 12, Theme.TEXT_3);
+                row.addView(stamp, new LinearLayout.LayoutParams(Theme.dp(activity, 56), -2));
+                TextView nameView = label(name, 14, Theme.TEXT);
+                row.addView(nameView, new LinearLayout.LayoutParams(0, -2, 1));
+                row.setOnClickListener(v -> seekTo(start));
+                chaptersRow.addView(row, new LinearLayout.LayoutParams(-1, Theme.dp(activity, 56)));
             }
         }
 
@@ -1176,15 +1178,13 @@ public final class VideoPlayer {
                 }
                 LinearLayout card = new LinearLayout(activity);
                 card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(Theme.dp(activity, 12), Theme.dp(activity, 10), Theme.dp(activity, 12), Theme.dp(activity, 10));
-                card.setBackground(Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
+                card.setPadding(Theme.dp(activity, 16), Theme.dp(activity, 10), Theme.dp(activity, 16), Theme.dp(activity, 10));
 
-                TextView who = label(author, 12, Theme.TEXT_2);
-                who.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                TextView who = label(author, 11, Theme.TEXT_2);
                 card.addView(who, new LinearLayout.LayoutParams(-1, -2));
 
-                TextView textView = label(body, 14, Theme.TEXT);
-                textView.setPadding(0, Theme.dp(activity, 4), 0, 0);
+                TextView textView = label(body, 13, Theme.TEXT);
+                textView.setPadding(0, Theme.dp(activity, 2), 0, 0);
                 card.addView(textView, new LinearLayout.LayoutParams(-1, -2));
 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -1193,8 +1193,11 @@ public final class VideoPlayer {
             }
             shownCommentsCount = end;
             if (shownCommentsCount < allComments.length()) {
-                Button showMore = pillAction(activity, text("Show more") + " (" + (allComments.length() - shownCommentsCount) + ")");
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Theme.dp(activity, 44));
+                // Baris "Tampilkan komentar lain" 48dp, teks aksen tunggal
+                TextView showMore = label(text("Show more") + " (" + (allComments.length() - shownCommentsCount) + ")", 14, Theme.ACCENT);
+                showMore.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                showMore.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Theme.dp(activity, 48));
                 lp.topMargin = Theme.dp(activity, 10);
                 showMore.setOnClickListener(v -> renderMoreComments());
                 commentsContainer.addView(showMore, lp);
