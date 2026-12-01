@@ -1612,6 +1612,7 @@ public final class VideoPlayer {
         private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint sponsorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint skippedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint selfpromoPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private JSONArray segments;
         private double duration;
 
@@ -1621,6 +1622,7 @@ public final class VideoPlayer {
             progressPaint.setColor(Theme.ACCENT);
             sponsorPaint.setColor(Theme.SPONSOR);
             skippedPaint.setColor(Theme.INTRO);
+            selfpromoPaint.setColor(Theme.SELFPROMO);
         }
 
         void setSegments(JSONArray segments, double duration) {
@@ -1658,10 +1660,25 @@ public final class VideoPlayer {
                     if (x1 - x0 < Theme.dp(activity, 2)) {
                         x1 = x0 + Theme.dp(activity, 2);
                     }
-                    Paint p = s.optBoolean("auto_skip", false) ? skippedPaint : sponsorPaint;
+                    Paint p = paintFor(s, s.optBoolean("auto_skip", false));
                     canvas.drawRect(x0, top, Math.min(b.right, x1), bottom, p);
                 }
             }
+        }
+
+        // Warna segmen sesuai token: sponsor / intro / selfpromo (DESIGN_SYSTEM §1)
+        private Paint paintFor(JSONObject segment, boolean autoSkip) {
+            String category = segment.optString("category", "");
+            if ("selfpromo".equals(category)) {
+                return selfpromoPaint;
+            }
+            if ("intro".equals(category) || "outro".equals(category)) {
+                return skippedPaint;
+            }
+            if (category.isEmpty() && autoSkip) {
+                return skippedPaint;
+            }
+            return sponsorPaint;
         }
 
         @Override protected boolean onLevelChange(int level) {
