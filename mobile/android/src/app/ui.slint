@@ -176,9 +176,8 @@ component SettingRow inherits Rectangle {
     in property <bool> checked;
     callback toggled;
 
-    min-height: 56px;
-    border-radius: Theme.radius;
-    background: touch.pressed ? Theme.selected : Theme.card;
+    min-height: root.subtitle == "" ? 56px : 68px;
+    background: touch.pressed ? Theme.selected : transparent;
     border-color: Theme.accent;
     border-width: keyboard.has-focus ? 2px : 0px;
     accessible-role: checkbox;
@@ -186,11 +185,11 @@ component SettingRow inherits Rectangle {
     accessible-checked: root.checked;
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
+        padding-left: 16px;
+        padding-right: 16px;
         padding-top: 10px;
         padding-bottom: 10px;
-        spacing: 12px;
+        spacing: 16px;
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
@@ -198,32 +197,31 @@ component SettingRow inherits Rectangle {
             Text {
                 text: root.label;
                 color: Theme.text;
-                font-size: Theme.f-title;
+                font-size: Theme.f-head;
                 font-weight: Theme.w-regular;
                 wrap: word-wrap;
             }
             if root.subtitle != "": Text {
                 text: root.subtitle;
-                color: Theme.text-2;
+                color: Theme.text-3;
                 font-size: Theme.f-body;
                 wrap: word-wrap;
+                overflow: elide;
             }
         }
+        // Switch 36×20dp, thumb 20dp, animasi 120ms ease-out (DESIGN_SYSTEM §5)
         Rectangle {
-            width: 40px;
-            height: 22px;
-            y: (parent.height - self.height) / 2;
-            border-radius: 11px;
-            background: root.checked ? Theme.accent : Theme.switch-track-off;
-            animate background { duration: 150ms; }
+            width: 36px;
+            height: 20px;
+            border-radius: 10px;
+            background: root.checked ? Theme.accent-50 : Theme.switch-track-off;
             Rectangle {
-                width: 16px;
-                height: 16px;
-                x: root.checked ? 21px : 3px;
-                y: 3px;
-                border-radius: 8px;
-                background: Theme.text;
-                animate x { duration: 150ms; }
+                width: 20px;
+                height: 20px;
+                x: root.checked ? 16px : 0px;
+                border-radius: 10px;
+                background: root.checked ? Theme.accent : Theme.switch-thumb-off;
+                animate x { duration: 120ms; easing: ease-out; }
             }
         }
     }
@@ -241,51 +239,77 @@ component SettingRow inherits Rectangle {
     }
 }
 
+// Judul grup Settings — DESIGN_SYSTEM §5 GroupHeader.
+// Didahului separator 1dp di layar pemakai.
+component GroupHeader inherits Rectangle {
+    in property <string> label;
+
+    height: header-t.preferred-height + 20px;
+    header-t := Text {
+        x: 16px;
+        y: 14px;
+        text: root.label;
+        color: Theme.accent;
+        font-size: Theme.f-meta;
+        font-weight: Theme.w-bold;
+    }
+    accessible-role: none;
+}
+
 component ListRow inherits Rectangle {
     in property <string> label;
+    in property <string> subtitle;
     in property <string> badge;
     in property <bool> show-chevron: true;
     callback pressed;
 
-    min-height: 52px;
-    border-radius: Theme.radius;
-    background: touch.pressed ? Theme.selected : Theme.card;
+    min-height: root.subtitle == "" ? 56px : 68px;
+    background: touch.pressed ? Theme.selected : transparent;
     border-color: Theme.accent;
     border-width: keyboard.has-focus ? 2px : 0px;
     accessible-role: button;
     accessible-label: root.label;
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 16px;
+        padding-right: 16px;
         spacing: 12px;
         if root.badge != "": Rectangle {
             width: 36px;
             height: 36px;
             y: (parent.height - self.height) / 2;
             border-radius: 18px;
-            background: Theme.selected;
+            background: Theme.card-contrast;
             Text {
                 text: root.badge;
-                color: Theme.accent;
+                color: Theme.text;
                 font-size: Theme.f-title;
                 font-weight: Theme.w-bold;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
         }
-        Text {
+        VerticalLayout {
             horizontal-stretch: 1;
-            text: root.label;
-            color: Theme.text;
-            font-size: Theme.f-title;
-            font-weight: Theme.w-regular;
-            vertical-alignment: center;
-            overflow: elide;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.label;
+                color: Theme.text;
+                font-size: Theme.f-head;
+                font-weight: Theme.w-regular;
+                overflow: elide;
+            }
+            if root.subtitle != "": Text {
+                text: root.subtitle;
+                color: Theme.text-3;
+                font-size: Theme.f-body;
+                overflow: elide;
+            }
         }
         if root.show-chevron: Symbol {
-            width: 18px;
-            height: 18px;
+            width: 20px;
+            height: 20px;
             y: (parent.height - self.height) / 2;
             glyph: Glyph.chevron-right;
             tint: Theme.text-3;
@@ -822,7 +846,7 @@ export component YTRustWindow inherits Window {
             }
         }
 
-        // Settings screen with SettingRow + Switch
+        // Settings — GroupHeader + SettingRow/ListRow, separator antar grup (UI_SPEC Layar 6)
         if root.screen == Screen.settings: ScrollView {
             vertical-stretch: 1;
             mouse-drag-pan-enabled: true;
@@ -830,72 +854,61 @@ export component YTRustWindow inherits Window {
             preferences := VerticalLayout {
                 padding-top: 6px;
                 padding-bottom: 18px;
-                spacing: 8px;
 
-                Text {
-                    text: root.account-name != "" ? root.account-name : UiText.tr("YouTube account");
-                    color: Theme.text;
-                    font-size: Theme.f-head;
-                    font-weight: Theme.w-bold;
-                    overflow: elide;
+                // AKUN
+                GroupHeader { label: UiText.tr("Account"); }
+                ListRow {
+                    label: root.account-name != "" ? root.account-name : UiText.tr("YouTube account");
+                    subtitle: root.account-connected ? "" : UiText.tr("Sign in to YouTube");
+                    show-chevron: false;
+                    pressed => { }
                 }
-                if root.account-available: PrimaryButton {
-                    label: root.account-busy ? UiText.tr("Waiting for sign-in…")
-                        : root.account-connected ? UiText.tr("Switch account")
-                        : UiText.tr("Sign in to YouTube");
-                    active: !root.account-busy;
+                if root.account-available && !root.account-connected: ListRow {
+                    label: UiText.tr("Sign in to YouTube");
                     pressed => { root.authorize-account(); }
                 }
-                if !root.account-connected && root.device-auth-code == "": SecondaryButton {
-                    label: root.device-auth-busy ? UiText.tr("Waiting for sign-in…")
-                        : UiText.tr("Sign in with code");
-                    active: !root.device-auth-busy;
+                if !root.account-connected && root.device-auth-code == "": ListRow {
+                    label: UiText.tr("Sign in with code");
                     pressed => { root.start-device-auth(); }
                 }
                 if root.device-auth-code != "": Rectangle {
-                    border-radius: Theme.radius;
                     background: Theme.card;
-                    border-color: Theme.accent;
-                    border-width: 1px;
+                    border-radius: Theme.radius;
                     VerticalLayout {
                         padding: 12px;
                         spacing: 8px;
                         Text {
                             text: UiText.tr("Enter code at youtube.com/activate") + ": " + root.device-auth-code;
-                            color: Theme.accent;
+                            color: Theme.text;
                             font-size: Theme.f-title;
                             font-weight: Theme.w-bold;
                             wrap: word-wrap;
                         }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            PrimaryButton {
-                                horizontal-stretch: 1;
-                                label: UiText.tr("Open youtube.com/activate");
-                                pressed => { root.open-device-auth(); }
-                            }
-                            SecondaryButton {
-                                label: UiText.tr("Back");
-                                pressed => { root.cancel-device-auth(); }
-                            }
+                        ListRow {
+                            label: UiText.tr("Open youtube.com/activate");
+                            pressed => { root.open-device-auth(); }
+                        }
+                        ListRow {
+                            label: UiText.tr("Back");
+                            pressed => { root.cancel-device-auth(); }
                         }
                     }
                 }
-                if root.account-connected: HorizontalLayout {
-                    spacing: 8px;
-                    SecondaryButton {
-                        horizontal-stretch: 1;
-                        label: UiText.tr("Refresh");
-                        active: !root.account-busy && !root.device-auth-busy;
-                        pressed => { root.refresh-account(); }
-                    }
-                    SecondaryButton {
-                        horizontal-stretch: 1;
-                        label: UiText.tr("Disconnect");
-                        pressed => { root.disconnect-account(); }
-                    }
+                if root.account-connected: ListRow {
+                    label: UiText.tr("Switch account");
+                    pressed => { root.authorize-account(); }
+                }
+                if root.account-connected: ListRow {
+                    label: UiText.tr("Refresh");
+                    pressed => { root.refresh-account(); }
+                }
+                if root.account-connected: ListRow {
+                    label: UiText.tr("Disconnect");
+                    pressed => { root.disconnect-account(); }
                 }
                 if root.account-message != "": HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
                     spacing: 6px;
                     Symbol {
                         width: 16px;
@@ -913,31 +926,24 @@ export component YTRustWindow inherits Window {
                     }
                 }
 
-                Rectangle { height: 6px; }
-                Text {
-                    text: UiText.tr("App language");
-                    color: Theme.text;
-                    font-size: Theme.f-head;
-                    font-weight: Theme.w-bold;
-                }
-                ListRow {
-                    label: root.language-label == "System" ? UiText.tr("System") : root.language-label;
-                    pressed => { root.navigate(Screen.language); }
-                }
-
-                Rectangle { height: 6px; }
-                Text {
-                    text: UiText.tr("Playback");
-                    color: Theme.text;
-                    font-size: Theme.f-head;
-                    font-weight: Theme.w-bold;
-                }
+                Rectangle { height: 1px; background: Theme.separator; }
+                // TAMPILAN
+                GroupHeader { label: UiText.tr("Display"); }
                 SettingRow {
                     label: UiText.tr("Thumbnails");
                     subtitle: UiText.tr("Show video thumbnails");
                     checked: root.thumbnails;
                     toggled => { root.toggle-thumbnails(); }
                 }
+                ListRow {
+                    label: UiText.tr("App language");
+                    subtitle: root.language-label == "System" ? UiText.tr("System") : root.language-label;
+                    pressed => { root.navigate(Screen.language); }
+                }
+
+                Rectangle { height: 1px; background: Theme.separator; }
+                // PEMUTARAN
+                GroupHeader { label: UiText.tr("Playback"); }
                 SettingRow {
                     label: UiText.tr("Audio only");
                     subtitle: UiText.tr("Play audio stream without video");
@@ -951,13 +957,9 @@ export component YTRustWindow inherits Window {
                     toggled => { root.toggle-captions(); }
                 }
 
-                Rectangle { height: 6px; }
-                Text {
-                    text: UiText.tr("SponsorBlock & DeArrow");
-                    color: Theme.text;
-                    font-size: Theme.f-head;
-                    font-weight: Theme.w-bold;
-                }
+                Rectangle { height: 1px; background: Theme.separator; }
+                // PRIVASI
+                GroupHeader { label: UiText.tr("Privacy"); }
                 SettingRow {
                     label: UiText.tr("Enable SponsorBlock");
                     subtitle: UiText.tr("Skip sponsor and promo segments");
@@ -983,19 +985,20 @@ export component YTRustWindow inherits Window {
                     toggled => { root.toggle-extra(3); }
                 }
 
-                Rectangle { height: 6px; }
-                Text {
-                    text: "YTRust " + root.app-version;
-                    color: Theme.text;
-                    font-size: Theme.f-head;
-                    font-weight: Theme.w-bold;
+                Rectangle { height: 1px; background: Theme.separator; }
+                // TENTANG
+                GroupHeader { label: UiText.tr("About"); }
+                ListRow {
+                    label: "YTRust";
+                    subtitle: root.app-version;
+                    show-chevron: false;
+                    pressed => { }
                 }
-                Text {
-                    text: UiText.tr("Built with Rust & Slint");
-                    color: Theme.text-2;
-                    font-size: Theme.f-body;
+                ListRow {
+                    label: UiText.tr("License");
+                    pressed => { root.open-source(); }
                 }
-                SecondaryButton {
+                ListRow {
                     label: UiText.tr("Source code");
                     pressed => { root.open-source(); }
                 }
