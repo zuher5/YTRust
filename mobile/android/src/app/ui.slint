@@ -43,92 +43,6 @@ export struct VideoRow {
     has-thumbnail: bool,
 }
 
-component PrimaryButton inherits Rectangle {
-    in property <string> label;
-    in property <bool> active: true;
-    callback pressed;
-
-    min-height: 48px;
-    border-radius: Theme.radius;
-    background: root.active
-        ? (touch.pressed ? Theme.accent-dim : Theme.accent)
-        : Theme.card-contrast;
-    border-color: Theme.accent;
-    border-width: keyboard.has-focus ? 2px : 0px;
-    accessible-role: button;
-    accessible-label: root.label;
-
-    Text {
-        x: 16px;
-        width: parent.width - 32px;
-        text: root.label;
-        color: root.active ? Theme.text : Theme.text-3;
-        font-size: Theme.f-title;
-        font-weight: Theme.w-bold;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    keyboard := FocusScope {
-        enabled: root.active;
-        key-pressed(event) => {
-            if (event.text == Key.Return || event.text == " ") {
-                root.pressed();
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
-        enabled: root.active;
-        clicked => { root.pressed(); }
-    }
-}
-
-component SecondaryButton inherits Rectangle {
-    in property <string> label;
-    in property <bool> active: true;
-    in property <bool> selected: false;
-    callback pressed;
-
-    min-height: 44px;
-    min-width: 96px;
-    border-radius: Theme.radius;
-    background: !root.active ? Theme.card-contrast
-        : root.selected ? Theme.selected
-        : (touch.pressed ? Theme.selected : Theme.card);
-    border-color: keyboard.has-focus || root.selected ? Theme.accent : Theme.border;
-    border-width: keyboard.has-focus ? 2px : 1px;
-    accessible-role: button;
-    accessible-label: root.label;
-
-    Text {
-        x: 14px;
-        width: parent.width - 28px;
-        text: root.label;
-        color: !root.active ? Theme.text-3 : (root.selected ? Theme.accent : Theme.text);
-        font-size: Theme.f-body;
-        font-weight: Theme.w-regular;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-    keyboard := FocusScope {
-        enabled: root.active;
-        key-pressed(event) => {
-            if (event.text == Key.Return || event.text == " ") {
-                root.pressed();
-                return accept;
-            }
-            reject
-        }
-    }
-    touch := TouchArea {
-        enabled: root.active;
-        clicked => { root.pressed(); }
-    }
-}
-
 component IconButton inherits Rectangle {
     in property <Glyph> glyph;
     in property <string> description;
@@ -477,6 +391,8 @@ component StreamItem inherits Rectangle {
 
     height: 96px;
     background: touch.pressed ? Theme.selected : transparent;
+    border-color: Theme.accent;
+    border-width: item-keyboard.has-focus ? 2px : 0px;
     accessible-role: button;
     accessible-label: root.video.title + ", " + root.video.channel;
 
@@ -547,6 +463,15 @@ component StreamItem inherits Rectangle {
                 font-size: Theme.f-meta;
                 overflow: elide;
             }
+        }
+    }
+    item-keyboard := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.watch();
+                return accept;
+            }
+            reject
         }
     }
     touch := TouchArea { clicked => { root.watch(); } }
@@ -748,11 +673,10 @@ export component YTRustWindow inherits Window {
             }
         }
 
-        if root.screen == Screen.following && !root.account-connected && root.account-available: PrimaryButton {
+        if root.screen == Screen.following && !root.account-connected && root.account-available: ListRow {
             label: root.account-busy ? UiText.tr("Waiting for sign-in…")
                 : UiText.tr("Sign in to YouTube");
-            active: !root.account-busy;
-            pressed => { root.authorize-account(); }
+            pressed => { if !root.account-busy { root.authorize-account(); } }
         }
 
         if root.screen == Screen.following && root.account-message != "": HorizontalLayout {
@@ -787,21 +711,63 @@ export component YTRustWindow inherits Window {
             }
         }
 
-        // Channel header action
+        // Channel header action — berlangganan = teks 13sp bold accent (UI_SPEC Layar 8)
         if root.screen == Screen.channel: HorizontalLayout {
             height: 48px;
             spacing: 8px;
-            if !(root.channel-remote || root.channel-followed): PrimaryButton {
+            if !(root.channel-remote || root.channel-followed): Rectangle {
                 min-width: 128px;
-                label: UiText.tr("Subscribe");
-                pressed => { root.follow(); }
+                height: 44px;
+                background: follow-touch.pressed ? Theme.selected : transparent;
+                border-color: Theme.accent;
+                border-width: follow-focus.has-focus ? 2px : 0px;
+                accessible-role: button;
+                accessible-label: UiText.tr("Subscribe");
+                Text {
+                    text: UiText.tr("Subscribe");
+                    color: Theme.accent;
+                    font-size: Theme.f-body;
+                    font-weight: Theme.w-bold;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                follow-focus := FocusScope {
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == " ") {
+                            root.follow();
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+                follow-touch := TouchArea { clicked => { root.follow(); } }
             }
-            if root.channel-remote || root.channel-followed: SecondaryButton {
+            if root.channel-remote || root.channel-followed: Rectangle {
                 min-width: 128px;
-                label: UiText.tr("Subscribed");
-                active: !root.channel-remote;
-                selected: true;
-                pressed => { root.follow(); }
+                height: 44px;
+                background: unfollow-touch.pressed ? Theme.selected : transparent;
+                border-color: Theme.accent;
+                border-width: unfollow-focus.has-focus ? 2px : 0px;
+                accessible-role: button;
+                accessible-label: UiText.tr("Subscribed");
+                Text {
+                    text: UiText.tr("Subscribed");
+                    color: root.channel-remote ? Theme.text-3 : Theme.text-2;
+                    font-size: Theme.f-body;
+                    font-weight: Theme.w-regular;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                unfollow-focus := FocusScope {
+                    key-pressed(event) => {
+                        if (event.text == Key.Return || event.text == " ") {
+                            root.follow();
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+                unfollow-touch := TouchArea { clicked => { root.follow(); } }
             }
             Rectangle { horizontal-stretch: 1; }
         }
