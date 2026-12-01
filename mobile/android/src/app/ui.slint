@@ -1058,17 +1058,9 @@ export component YTRustWindow inherits Window {
             Rectangle { vertical-stretch: 1; }
         }
 
-        // Shorts fallback action (primary flow auto-launches Shorts player from app/mod.rs)
-        if root.screen == Screen.shorts && root.videos.length > 0: Rectangle {
-            vertical-stretch: 1;
-            PrimaryButton {
-                width: 220px;
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                label: UiText.tr("Watch Shorts");
-                pressed => { root.open-shorts(); }
-            }
-        }
+        // Shorts: tanpa layar perantara. Rust memanggil open-shorts() otomatis
+        // saat feed Shorts termuat (app/mod.rs); layar kosong/gagal ditangani
+        // blok empty/error generik di atas (UI_SPEC Layar 2).
 
         // Main video feed
         if root.screen != Screen.settings && root.screen != Screen.shorts && root.screen != Screen.language
