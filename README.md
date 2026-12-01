@@ -284,6 +284,8 @@ what makes a PR easy to merge, and what won't be accepted.
 
 ## Credits
 
+UI layout inspired by NewPipe (GPLv3), no code reused.
+
 YTRust is a thin fork of [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop)
 by [Avaneesh Inamdar](https://github.com/Avaneesh-Inamdar); the player, API client and UI are his work.
 Stream Tube in turn leans on a lot of other people's work:
