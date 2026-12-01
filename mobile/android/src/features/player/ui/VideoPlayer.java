@@ -1343,13 +1343,19 @@ public final class VideoPlayer {
         }
 
         private void showOptionSheet(String sheetTitle, String[] options, int currentIdx, SheetSelect onPick) {
+            // BottomSheet (DESIGN_SYSTEM §5): sudut atas 12dp, latar dialog,
+            // item 48dp, teks 16sp, item terpilih accent
             Dialog sheet = new Dialog(activity, android.R.style.Theme_Material_Dialog_NoActionBar);
             LinearLayout root = new LinearLayout(activity);
             root.setOrientation(LinearLayout.VERTICAL);
             root.setPadding(Theme.dp(activity, 16), Theme.dp(activity, 16), Theme.dp(activity, 16), Theme.dp(activity, 20));
-            root.setBackground(Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
+            GradientDrawable sheetBg = new GradientDrawable();
+            sheetBg.setColor(Theme.DIALOG);
+            float corner = Theme.dp(activity, Theme.RADIUS_SHEET_DP);
+            sheetBg.setCornerRadii(new float[]{corner, corner, corner, corner, 0f, 0f, 0f, 0f});
+            root.setBackground(sheetBg);
 
-            TextView hdr = label(sheetTitle, 17, Theme.TEXT);
+            TextView hdr = label(sheetTitle, 16, Theme.TEXT);
             hdr.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             hdr.setPadding(Theme.dp(activity, 4), 0, 0, Theme.dp(activity, 10));
             root.addView(hdr, new LinearLayout.LayoutParams(-1, -2));
@@ -1362,10 +1368,10 @@ public final class VideoPlayer {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(Theme.dp(activity, 12), 0, Theme.dp(activity, 12), 0);
                 row.setBackground(Theme.rounded(activity,
-                    activeOpt ? Theme.SELECTED : Theme.BG,
+                    activeOpt ? Theme.SELECTED : Color.TRANSPARENT,
                     Theme.RADIUS_DP));
 
-                TextView txt = label(options[i], 15, activeOpt ? Theme.ACCENT : Theme.TEXT);
+                TextView txt = label(options[i], 16, activeOpt ? Theme.ACCENT : Theme.TEXT);
                 if (activeOpt) {
                     txt.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
                 }
