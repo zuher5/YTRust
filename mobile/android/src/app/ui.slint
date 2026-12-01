@@ -93,10 +93,10 @@ component PrimaryButton inherits Rectangle {
     callback pressed;
 
     min-height: 48px;
-    border-radius: Theme.radius-m;
+    border-radius: Theme.radius;
     background: root.active
-        ? (touch.pressed ? Theme.accent-strong-pressed : Theme.accent-strong)
-        : Theme.disabled-bg;
+        ? (touch.pressed ? Theme.accent-dim : Theme.accent)
+        : Theme.card-contrast;
     border-color: Theme.accent;
     border-width: keyboard.has-focus ? 2px : 0px;
     accessible-role: button;
@@ -106,9 +106,9 @@ component PrimaryButton inherits Rectangle {
         x: 16px;
         width: parent.width - 32px;
         text: root.label;
-        color: root.active ? Theme.white : Theme.text-3;
-        font-size: Theme.font-m;
-        font-weight: Theme.weight-bold;
+        color: root.active ? Theme.text : Theme.text-3;
+        font-size: Theme.f-title;
+        font-weight: Theme.w-bold;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
@@ -137,10 +137,10 @@ component SecondaryButton inherits Rectangle {
 
     min-height: 44px;
     min-width: 96px;
-    border-radius: Theme.radius-m;
-    background: !root.active ? Theme.disabled-bg
-        : root.selected ? Theme.surface-selected
-        : (touch.pressed ? Theme.surface-pressed : Theme.surface);
+    border-radius: Theme.radius;
+    background: !root.active ? Theme.card-contrast
+        : root.selected ? Theme.selected
+        : (touch.pressed ? Theme.selected : Theme.card);
     border-color: keyboard.has-focus || root.selected ? Theme.accent : Theme.border;
     border-width: keyboard.has-focus ? 2px : 1px;
     accessible-role: button;
@@ -151,8 +151,8 @@ component SecondaryButton inherits Rectangle {
         width: parent.width - 28px;
         text: root.label;
         color: !root.active ? Theme.text-3 : (root.selected ? Theme.accent : Theme.text);
-        font-size: Theme.font-s;
-        font-weight: Theme.weight-medium;
+        font-size: Theme.f-body;
+        font-weight: Theme.w-regular;
         horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
@@ -180,9 +180,9 @@ component Chip inherits Rectangle {
 
     height: 36px;
     min-width: label-text.preferred-width + 28px;
-    border-radius: Theme.radius-pill;
-    background: root.selected ? Theme.surface-selected
-        : (touch.pressed ? Theme.surface-pressed : Theme.surface);
+    border-radius: Theme.radius;
+    background: root.selected ? Theme.selected
+        : (touch.pressed ? Theme.selected : Theme.card);
     border-color: keyboard.has-focus || root.selected ? Theme.accent : transparent;
     border-width: keyboard.has-focus ? 2px : (root.selected ? 1.5px : 0px);
     accessible-role: button;
@@ -194,8 +194,8 @@ component Chip inherits Rectangle {
         height: parent.height;
         text: root.label;
         color: root.selected ? Theme.accent : Theme.text-2;
-        font-size: Theme.font-s;
-        font-weight: root.selected ? Theme.weight-bold : Theme.weight-medium;
+        font-size: Theme.f-body;
+        font-weight: root.selected ? Theme.w-bold : Theme.w-regular;
         horizontal-alignment: center;
         vertical-alignment: center;
     }
@@ -223,8 +223,8 @@ component IconButton inherits Rectangle {
 
     width: 44px;
     height: 44px;
-    border-radius: Theme.radius-m;
-    background: touch.pressed && root.active ? Theme.surface-pressed : transparent;
+    border-radius: Theme.radius;
+    background: touch.pressed && root.active ? Theme.selected : transparent;
     border-color: Theme.accent;
     border-width: keyboard.has-focus ? 2px : 0px;
     accessible-role: button;
@@ -262,8 +262,8 @@ component SettingRow inherits Rectangle {
     callback toggled;
 
     min-height: 56px;
-    border-radius: Theme.radius-m;
-    background: touch.pressed ? Theme.surface-pressed : Theme.surface;
+    border-radius: Theme.radius;
+    background: touch.pressed ? Theme.selected : Theme.card;
     border-color: Theme.accent;
     border-width: keyboard.has-focus ? 2px : 0px;
     accessible-role: checkbox;
@@ -283,14 +283,14 @@ component SettingRow inherits Rectangle {
             Text {
                 text: root.label;
                 color: Theme.text;
-                font-size: Theme.font-m;
-                font-weight: Theme.weight-medium;
+                font-size: Theme.f-title;
+                font-weight: Theme.w-regular;
                 wrap: word-wrap;
             }
             if root.subtitle != "": Text {
                 text: root.subtitle;
                 color: Theme.text-2;
-                font-size: Theme.font-s;
+                font-size: Theme.f-body;
                 wrap: word-wrap;
             }
         }
@@ -299,7 +299,7 @@ component SettingRow inherits Rectangle {
             height: 22px;
             y: (parent.height - self.height) / 2;
             border-radius: 11px;
-            background: root.checked ? Theme.accent-strong : Theme.switch-track-off;
+            background: root.checked ? Theme.accent : Theme.switch-track-off;
             animate background { duration: 150ms; }
             Rectangle {
                 width: 16px;
@@ -307,7 +307,7 @@ component SettingRow inherits Rectangle {
                 x: root.checked ? 21px : 3px;
                 y: 3px;
                 border-radius: 8px;
-                background: Theme.white;
+                background: Theme.text;
                 animate x { duration: 150ms; }
             }
         }
@@ -333,8 +333,8 @@ component ListRow inherits Rectangle {
     callback pressed;
 
     min-height: 52px;
-    border-radius: Theme.radius-m;
-    background: touch.pressed ? Theme.surface-pressed : Theme.surface;
+    border-radius: Theme.radius;
+    background: touch.pressed ? Theme.selected : Theme.card;
     border-color: Theme.accent;
     border-width: keyboard.has-focus ? 2px : 0px;
     accessible-role: button;
@@ -349,12 +349,12 @@ component ListRow inherits Rectangle {
             height: 36px;
             y: (parent.height - self.height) / 2;
             border-radius: 18px;
-            background: Theme.surface-selected;
+            background: Theme.selected;
             Text {
                 text: root.badge;
                 color: Theme.accent;
-                font-size: Theme.font-m;
-                font-weight: Theme.weight-bold;
+                font-size: Theme.f-title;
+                font-weight: Theme.w-bold;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
@@ -363,8 +363,8 @@ component ListRow inherits Rectangle {
             horizontal-stretch: 1;
             text: root.label;
             color: Theme.text;
-            font-size: Theme.font-m;
-            font-weight: Theme.weight-medium;
+            font-size: Theme.f-title;
+            font-weight: Theme.w-regular;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -398,8 +398,8 @@ component NavigationItem inherits Rectangle {
 
     horizontal-stretch: 1;
     height: 56px;
-    border-radius: Theme.radius-m;
-    background: root.selected ? Theme.surface-selected : (touch.pressed ? Theme.surface-pressed : transparent);
+    border-radius: Theme.radius;
+    background: root.selected ? Theme.selected : (touch.pressed ? Theme.selected : transparent);
     border-color: Theme.accent;
     border-width: keyboard.has-focus ? 2px : 0px;
     accessible-role: button;
@@ -420,8 +420,8 @@ component NavigationItem inherits Rectangle {
         }
         Text {
             text: root.label;
-            font-size: Theme.font-xs;
-            font-weight: root.selected ? Theme.weight-bold : Theme.weight-regular;
+            font-size: Theme.f-meta;
+            font-weight: root.selected ? Theme.w-bold : Theme.w-regular;
             color: root.selected ? Theme.text : Theme.text-2;
             horizontal-alignment: center;
             overflow: elide;
@@ -445,8 +445,8 @@ component LanguageItem inherits Rectangle {
     callback pressed;
 
     min-height: 56px;
-    border-radius: Theme.radius-m;
-    background: root.selected ? Theme.surface-selected : (touch.pressed ? Theme.surface-pressed : transparent);
+    border-radius: Theme.radius;
+    background: root.selected ? Theme.selected : (touch.pressed ? Theme.selected : transparent);
     border-width: keyboard.has-focus ? 2px : 0px;
     border-color: Theme.accent;
     accessible-role: button;
@@ -465,13 +465,13 @@ component LanguageItem inherits Rectangle {
             Text {
                 text: root.entry.code == "system" ? UiText.tr("System") : root.entry.name;
                 color: Theme.text;
-                font-size: Theme.font-m;
-                font-weight: Theme.weight-medium;
+                font-size: Theme.f-title;
+                font-weight: Theme.w-regular;
             }
             if root.entry.credit != "": Text {
                 text: root.entry.credit;
                 color: Theme.text-2;
-                font-size: Theme.font-xs;
+                font-size: Theme.f-meta;
             }
         }
         if root.selected: Symbol {
@@ -503,20 +503,20 @@ component SkeletonCard inherits Rectangle {
         padding-bottom: 14px;
         Rectangle {
             height: root.frame-height;
-            border-radius: Theme.radius-l;
-            background: Theme.surface;
+            border-radius: Theme.radius;
+            background: Theme.card;
         }
         Rectangle {
             height: 16px;
             width: parent.width * 0.85;
-            border-radius: Theme.radius-s;
-            background: Theme.surface;
+            border-radius: Theme.radius;
+            background: Theme.card;
         }
         Rectangle {
             height: 13px;
             width: parent.width * 0.55;
-            border-radius: Theme.radius-s;
-            background: Theme.surface;
+            border-radius: Theme.radius;
+            background: Theme.card;
         }
     }
 }
@@ -534,9 +534,9 @@ component VideoCard inherits Rectangle {
         padding-bottom: 14px;
         preview := Rectangle {
             height: root.frame-height;
-            border-radius: Theme.radius-l;
+            border-radius: Theme.radius;
             clip: true;
-            background: Theme.surface;
+            background: Theme.card;
             border-color: Theme.accent;
             border-width: player-focus.has-focus ? 2px : 0px;
             accessible-role: button;
@@ -563,8 +563,8 @@ component VideoCard inherits Rectangle {
                 Text {
                     text: root.video.title;
                     color: Theme.text-2;
-                    font-size: Theme.font-s;
-                    font-weight: Theme.weight-medium;
+                    font-size: Theme.f-body;
+                    font-weight: Theme.w-regular;
                     horizontal-alignment: center;
                     wrap: word-wrap;
                 }
@@ -574,13 +574,13 @@ component VideoCard inherits Rectangle {
                 y: parent.height - self.height - 8px;
                 width: max(56px, badge-label.preferred-width + 14px);
                 height: 22px;
-                border-radius: Theme.radius-s;
-                background: Theme.badge-bg;
+                border-radius: Theme.radius;
+                background: Theme.duration-bg;
                 badge-label := Text {
                     text: root.video.short ? UiText.tr("Shorts") : root.video.duration;
-                    color: Theme.white;
-                    font-size: Theme.font-xs;
-                    font-weight: Theme.weight-medium;
+                    color: Theme.text;
+                    font-size: Theme.f-meta;
+                    font-weight: Theme.w-regular;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -608,8 +608,8 @@ component VideoCard inherits Rectangle {
                         text: root.video.title;
                         width: parent.width;
                         color: Theme.text;
-                        font-size: Theme.font-m;
-                        font-weight: Theme.weight-medium;
+                        font-size: Theme.f-title;
+                        font-weight: Theme.w-regular;
                         wrap: word-wrap;
                     }
                     TouchArea { clicked => { root.watch(); } }
@@ -624,14 +624,14 @@ component VideoCard inherits Rectangle {
                         Text {
                             text: root.video.channel;
                             color: Theme.text-2;
-                            font-size: Theme.font-s;
-                            font-weight: Theme.weight-medium;
+                            font-size: Theme.f-body;
+                            font-weight: Theme.w-regular;
                             overflow: elide;
                         }
                         if root.video.views != "" || root.video.published != "": Text {
                             text: root.video.views + (root.video.views != "" && root.video.published != "" ? " · " : "") + root.video.published;
                             color: Theme.text-3;
-                            font-size: Theme.font-xs;
+                            font-size: Theme.f-meta;
                             overflow: elide;
                         }
                     }
@@ -643,7 +643,7 @@ component VideoCard inherits Rectangle {
                 if root.video.channel == "" && (root.video.views != "" || root.video.published != ""): Text {
                     text: root.video.views + (root.video.views != "" && root.video.published != "" ? " · " : "") + root.video.published;
                     color: Theme.text-3;
-                    font-size: Theme.font-xs;
+                    font-size: Theme.f-meta;
                     overflow: elide;
                 }
             }
@@ -788,8 +788,8 @@ export component YTRustWindow inherits Window {
                     : root.screen == Screen.library ? UiText.tr("Library")
                     : "YTRust";
                 color: Theme.text;
-                font-size: Theme.font-xl;
-                font-weight: Theme.weight-bold;
+                font-size: Theme.f-display;
+                font-weight: Theme.w-bold;
                 overflow: elide;
                 vertical-alignment: center;
             }
@@ -878,13 +878,13 @@ export component YTRustWindow inherits Window {
                 height: 16px;
                 y: (parent.height - self.height) / 2;
                 glyph: Glyph.warning;
-                tint: Theme.danger;
+                tint: Theme.text;
             }
             Text {
                 horizontal-stretch: 1;
                 text: UiText.tr(root.account-message);
-                color: Theme.danger;
-                font-size: Theme.font-s;
+                color: Theme.text;
+                font-size: Theme.f-body;
                 wrap: word-wrap;
             }
         }
@@ -958,8 +958,8 @@ export component YTRustWindow inherits Window {
             Text {
                 text: UiText.tr("Recent searches");
                 color: Theme.text-2;
-                font-size: Theme.font-s;
-                font-weight: Theme.weight-bold;
+                font-size: Theme.f-body;
+                font-weight: Theme.w-bold;
             }
             ListView {
                 vertical-stretch: 1;
@@ -988,8 +988,8 @@ export component YTRustWindow inherits Window {
                 Text {
                     text: root.account-name != "" ? root.account-name : UiText.tr("YouTube account");
                     color: Theme.text;
-                    font-size: Theme.font-l;
-                    font-weight: Theme.weight-bold;
+                    font-size: Theme.f-head;
+                    font-weight: Theme.w-bold;
                     overflow: elide;
                 }
                 if root.account-available: PrimaryButton {
@@ -1006,8 +1006,8 @@ export component YTRustWindow inherits Window {
                     pressed => { root.start-device-auth(); }
                 }
                 if root.device-auth-code != "": Rectangle {
-                    border-radius: Theme.radius-m;
-                    background: Theme.surface;
+                    border-radius: Theme.radius;
+                    background: Theme.card;
                     border-color: Theme.accent;
                     border-width: 1px;
                     VerticalLayout {
@@ -1016,8 +1016,8 @@ export component YTRustWindow inherits Window {
                         Text {
                             text: UiText.tr("Enter code at youtube.com/activate") + ": " + root.device-auth-code;
                             color: Theme.accent;
-                            font-size: Theme.font-m;
-                            font-weight: Theme.weight-bold;
+                            font-size: Theme.f-title;
+                            font-weight: Theme.w-bold;
                             wrap: word-wrap;
                         }
                         HorizontalLayout {
@@ -1055,14 +1055,14 @@ export component YTRustWindow inherits Window {
                         height: 16px;
                         y: (parent.height - self.height) / 2;
                         glyph: Glyph.warning;
-                        tint: Theme.danger;
+                        tint: Theme.text;
                     }
                     Text {
                         horizontal-stretch: 1;
                         text: UiText.tr(root.account-message);
                         wrap: word-wrap;
-                        color: Theme.danger;
-                        font-size: Theme.font-s;
+                        color: Theme.text;
+                        font-size: Theme.f-body;
                     }
                 }
 
@@ -1070,8 +1070,8 @@ export component YTRustWindow inherits Window {
                 Text {
                     text: UiText.tr("App language");
                     color: Theme.text;
-                    font-size: Theme.font-l;
-                    font-weight: Theme.weight-bold;
+                    font-size: Theme.f-head;
+                    font-weight: Theme.w-bold;
                 }
                 ListRow {
                     label: root.language-label == "System" ? UiText.tr("System") : root.language-label;
@@ -1082,8 +1082,8 @@ export component YTRustWindow inherits Window {
                 Text {
                     text: UiText.tr("Playback");
                     color: Theme.text;
-                    font-size: Theme.font-l;
-                    font-weight: Theme.weight-bold;
+                    font-size: Theme.f-head;
+                    font-weight: Theme.w-bold;
                 }
                 SettingRow {
                     label: UiText.tr("Thumbnails");
@@ -1108,8 +1108,8 @@ export component YTRustWindow inherits Window {
                 Text {
                     text: UiText.tr("SponsorBlock & DeArrow");
                     color: Theme.text;
-                    font-size: Theme.font-l;
-                    font-weight: Theme.weight-bold;
+                    font-size: Theme.f-head;
+                    font-weight: Theme.w-bold;
                 }
                 SettingRow {
                     label: UiText.tr("Enable SponsorBlock");
@@ -1140,13 +1140,13 @@ export component YTRustWindow inherits Window {
                 Text {
                     text: "YTRust " + root.app-version;
                     color: Theme.text;
-                    font-size: Theme.font-l;
-                    font-weight: Theme.weight-bold;
+                    font-size: Theme.f-head;
+                    font-weight: Theme.w-bold;
                 }
                 Text {
                     text: UiText.tr("Built with Rust & Slint");
                     color: Theme.text-2;
-                    font-size: Theme.font-s;
+                    font-size: Theme.f-body;
                 }
                 SecondaryButton {
                     label: UiText.tr("Source code");
@@ -1197,7 +1197,7 @@ export component YTRustWindow inherits Window {
             Text {
                 text: UiText.tr(root.message);
                 color: Theme.text-2;
-                font-size: Theme.font-m;
+                font-size: Theme.f-title;
                 wrap: word-wrap;
             }
             if root.failed: PrimaryButton {
@@ -1251,8 +1251,8 @@ export component YTRustWindow inherits Window {
         // Persistent Mini-Player Bar (when minimized from Dialog)
         if root.mini-visible: Rectangle {
             height: 64px;
-            border-radius: Theme.radius-m;
-            background: Theme.surface;
+            border-radius: Theme.radius;
+            background: Theme.card;
             border-width: 1px;
             border-color: Theme.border;
             HorizontalLayout {
@@ -1267,8 +1267,8 @@ export component YTRustWindow inherits Window {
                             width: 40px;
                             height: 40px;
                             y: (parent.height - self.height) / 2;
-                            border-radius: Theme.radius-s;
-                            background: Theme.surface-selected;
+                            border-radius: Theme.radius;
+                            background: Theme.selected;
                             Symbol {
                                 width: 20px;
                                 height: 20px;
@@ -1286,15 +1286,15 @@ export component YTRustWindow inherits Window {
                             Text {
                                 text: root.mini-title;
                                 color: Theme.text;
-                                font-size: Theme.font-s;
-                                font-weight: Theme.weight-bold;
+                                font-size: Theme.f-body;
+                                font-weight: Theme.w-bold;
                                 overflow: elide;
                             }
                             Text {
                                 text: root.mini-channel != "" ? root.mini-channel
                                     : (root.mini-playing ? UiText.tr("Playing") : UiText.tr("Paused"));
                                 color: Theme.text-2;
-                                font-size: Theme.font-xs;
+                                font-size: Theme.f-meta;
                                 overflow: elide;
                             }
                         }
@@ -1361,10 +1361,10 @@ export component YTRustWindow inherits Window {
         y: parent.height - self.height - 76px - root.safe-area-insets.bottom - (root.mini-visible ? 72px : 0px);
         width: parent.width - 24px - root.safe-area-insets.left - root.safe-area-insets.right;
         height: 48px;
-        border-radius: Theme.radius-m;
-        background: Theme.surface-selected;
+        border-radius: Theme.radius;
+        background: Theme.selected;
         border-width: 1px;
-        border-color: Theme.danger;
+        border-color: Theme.text;
         HorizontalLayout {
             padding-left: 12px;
             padding-right: 6px;
@@ -1374,13 +1374,13 @@ export component YTRustWindow inherits Window {
                 height: 18px;
                 y: (parent.height - self.height) / 2;
                 glyph: Glyph.warning;
-                tint: Theme.danger;
+                tint: Theme.text;
             }
             Text {
                 horizontal-stretch: 1;
                 text: UiText.tr(root.notice);
                 color: Theme.text;
-                font-size: Theme.font-s;
+                font-size: Theme.f-body;
                 vertical-alignment: center;
                 overflow: elide;
             }

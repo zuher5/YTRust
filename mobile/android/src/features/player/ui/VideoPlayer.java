@@ -79,8 +79,8 @@ public final class VideoPlayer {
     private static final String CONTROLS = String.join("",
         "<style>#segments,#skip-note{position:absolute;pointer-events:none}#segments{height:3px;",
         "bottom:0;left:0;right:0}#segments span{position:absolute;height:100%;background:#e7a33e}",
-        "#segments .skip{background:#36ce78}#skip-note{top:8px;right:8px;padding:5px 8px;",
-        "border-radius:5px;background:#151619de;color:#fff;font:13px sans-serif}</style>",
+        "#segments .skip{background:#00d400}#skip-note{top:8px;right:8px;padding:5px 8px;",
+        "border-radius:5px;background:#222222de;color:#fff;font:13px sans-serif}</style>",
         "<div id='segments' hidden></div><div id='skip-note' hidden aria-live='polite'></div>",
         "<script>",
         "const frame=document.getElementById('yt-player'), bar=document.getElementById('segments');",
@@ -464,13 +464,13 @@ public final class VideoPlayer {
             // Stage tap / double-tap gesture overlay (P2)
             stageOverlay = new LinearLayout(activity);
             stageOverlay.setOrientation(LinearLayout.VERTICAL);
-            stageOverlay.setBackgroundColor(Theme.OVERLAY_SCRIM);
+            stageOverlay.setBackgroundColor(Theme.OVERLAY);
             stageOverlay.setPadding(Theme.dp(activity, 12), Theme.dp(activity, 10), Theme.dp(activity, 12), Theme.dp(activity, 10));
             stageOverlay.setVisibility(View.GONE);
 
             LinearLayout overlayTop = new LinearLayout(activity);
             overlayTop.setGravity(Gravity.CENTER_VERTICAL);
-            overlayTitle = label("", 14, Theme.WHITE);
+            overlayTitle = label("", 14, Theme.TEXT);
             overlayTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             overlayTitle.setSingleLine(true);
             overlayTitle.setEllipsize(TextUtils.TruncateAt.END);
@@ -479,16 +479,16 @@ public final class VideoPlayer {
 
             LinearLayout overlayCenter = new LinearLayout(activity);
             overlayCenter.setGravity(Gravity.CENTER);
-            ImageButton ovBack10 = iconAction(activity, VectorIcon.Kind.BACK_10, text("Back 10 seconds"), Theme.WHITE);
-            ovBack10.setBackground(Theme.rounded(activity, Theme.SURFACE, 22));
+            ImageButton ovBack10 = iconAction(activity, VectorIcon.Kind.BACK_10, text("Back 10 seconds"), Theme.TEXT);
+            ovBack10.setBackground(Theme.rounded(activity, Theme.CARD, 22));
             ovBack10.setOnClickListener(v -> { seekBy(-10); scheduleOverlayHide(); });
 
-            overlayPlay = iconAction(activity, VectorIcon.Kind.PLAY, text("Play"), Theme.WHITE);
-            overlayPlay.setBackground(Theme.rounded(activity, Theme.ACCENT_STRONG, 28));
+            overlayPlay = iconAction(activity, VectorIcon.Kind.PLAY, text("Play"), Theme.TEXT);
+            overlayPlay.setBackground(Theme.rounded(activity, Theme.ACCENT, 28));
             overlayPlay.setOnClickListener(v -> { togglePlayPause(); scheduleOverlayHide(); });
 
-            ImageButton ovFwd10 = iconAction(activity, VectorIcon.Kind.FORWARD_10, text("Forward 10 seconds"), Theme.WHITE);
-            ovFwd10.setBackground(Theme.rounded(activity, Theme.SURFACE, 22));
+            ImageButton ovFwd10 = iconAction(activity, VectorIcon.Kind.FORWARD_10, text("Forward 10 seconds"), Theme.TEXT);
+            ovFwd10.setBackground(Theme.rounded(activity, Theme.CARD, 22));
             ovFwd10.setOnClickListener(v -> { seekBy(10); scheduleOverlayHide(); });
 
             LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(Theme.dp(activity, 44), Theme.dp(activity, 44));
@@ -524,10 +524,10 @@ public final class VideoPlayer {
                 }
             });
             overlayBottom.addView(overlaySeek, new LinearLayout.LayoutParams(0, Theme.dp(activity, 32), 1));
-            overlayTime = label("0:00 / 0:00", 12, Theme.WHITE);
+            overlayTime = label("0:00 / 0:00", 12, Theme.TEXT);
             overlayTime.setPadding(Theme.dp(activity, 8), 0, Theme.dp(activity, 4), 0);
             overlayBottom.addView(overlayTime, new LinearLayout.LayoutParams(-2, -2));
-            overlayExpand = iconAction(activity, VectorIcon.Kind.FULLSCREEN, text("Fullscreen"), Theme.WHITE);
+            overlayExpand = iconAction(activity, VectorIcon.Kind.FULLSCREEN, text("Fullscreen"), Theme.TEXT);
             overlayExpand.setOnClickListener(v -> { setExpanded(!expanded); scheduleOverlayHide(); });
             overlayBottom.addView(overlayExpand, new LinearLayout.LayoutParams(Theme.dp(activity, 44), Theme.dp(activity, 44)));
             stageOverlay.addView(overlayBottom, new LinearLayout.LayoutParams(-1, -2));
@@ -536,19 +536,19 @@ public final class VideoPlayer {
             }
 
             // Double-tap seek feedback badge
-            seekPulse = label("", 14, Theme.WHITE);
+            seekPulse = label("", 14, Theme.TEXT);
             seekPulse.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             seekPulse.setPadding(Theme.dp(activity, 12), Theme.dp(activity, 6), Theme.dp(activity, 12), Theme.dp(activity, 6));
-            seekPulse.setBackground(Theme.rounded(activity, Theme.BADGE_BG, Theme.RADIUS_M_DP));
+            seekPulse.setBackground(Theme.rounded(activity, Theme.DURATION_BG, Theme.RADIUS_DP));
             seekPulse.setVisibility(View.GONE);
             FrameLayout.LayoutParams pulseLp = new FrameLayout.LayoutParams(-2, -2);
             pulseLp.gravity = Gravity.CENTER;
             stage.addView(seekPulse, pulseLp);
 
             // Shorts counter badge ("1 / 20")
-            shortsCounter = label("", 12, Theme.WHITE);
+            shortsCounter = label("", 12, Theme.TEXT);
             shortsCounter.setPadding(Theme.dp(activity, 8), Theme.dp(activity, 4), Theme.dp(activity, 8), Theme.dp(activity, 4));
-            shortsCounter.setBackground(Theme.rounded(activity, Theme.BADGE_BG, Theme.RADIUS_S_DP));
+            shortsCounter.setBackground(Theme.rounded(activity, Theme.DURATION_BG, Theme.RADIUS_DP));
             shortsCounter.setVisibility(View.GONE);
             FrameLayout.LayoutParams scLp = new FrameLayout.LayoutParams(-2, -2);
             scLp.gravity = Gravity.TOP | Gravity.START;
@@ -557,9 +557,9 @@ public final class VideoPlayer {
             stage.addView(shortsCounter, scLp);
 
             // SponsorBlock skip badge
-            skipBadge = label("SponsorBlock", 12, Theme.WHITE);
+            skipBadge = label("SponsorBlock", 12, Theme.TEXT);
             skipBadge.setPadding(Theme.dp(activity, 8), Theme.dp(activity, 4), Theme.dp(activity, 8), Theme.dp(activity, 4));
-            skipBadge.setBackground(Theme.rounded(activity, Theme.BADGE_BG, Theme.RADIUS_S_DP));
+            skipBadge.setBackground(Theme.rounded(activity, Theme.DURATION_BG, Theme.RADIUS_DP));
             skipBadge.setVisibility(View.GONE);
             FrameLayout.LayoutParams badgeParams = new FrameLayout.LayoutParams(-2, -2);
             badgeParams.gravity = Gravity.TOP | Gravity.END;
@@ -814,7 +814,7 @@ public final class VideoPlayer {
                 return;
             }
             overlayPlay.setImageDrawable(new VectorIcon(activity,
-                playing ? VectorIcon.Kind.PAUSE : VectorIcon.Kind.PLAY, 26, Theme.WHITE));
+                playing ? VectorIcon.Kind.PAUSE : VectorIcon.Kind.PLAY, 26, Theme.TEXT));
             overlayPlay.setContentDescription(text(playing ? "Pause" : "Play"));
             if (dur > 0) {
                 overlaySeek.setEnabled(true);
@@ -1105,7 +1105,7 @@ public final class VideoPlayer {
                 LinearLayout card = new LinearLayout(activity);
                 card.setOrientation(LinearLayout.VERTICAL);
                 card.setPadding(Theme.dp(activity, 12), Theme.dp(activity, 10), Theme.dp(activity, 12), Theme.dp(activity, 10));
-                card.setBackground(Theme.rounded(activity, Theme.SURFACE, Theme.RADIUS_M_DP));
+                card.setBackground(Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
 
                 TextView who = label(author, 12, Theme.TEXT_2);
                 who.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -1275,7 +1275,7 @@ public final class VideoPlayer {
             LinearLayout root = new LinearLayout(activity);
             root.setOrientation(LinearLayout.VERTICAL);
             root.setPadding(Theme.dp(activity, 16), Theme.dp(activity, 16), Theme.dp(activity, 16), Theme.dp(activity, 20));
-            root.setBackground(Theme.rounded(activity, Theme.SURFACE, Theme.RADIUS_L_DP));
+            root.setBackground(Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
 
             TextView hdr = label(sheetTitle, 17, Theme.TEXT);
             hdr.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -1290,8 +1290,8 @@ public final class VideoPlayer {
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 row.setPadding(Theme.dp(activity, 12), 0, Theme.dp(activity, 12), 0);
                 row.setBackground(Theme.rounded(activity,
-                    activeOpt ? Theme.SURFACE_SELECTED : Theme.BG,
-                    Theme.RADIUS_M_DP));
+                    activeOpt ? Theme.SELECTED : Theme.BG,
+                    Theme.RADIUS_DP));
 
                 TextView txt = label(options[i], 15, activeOpt ? Theme.ACCENT : Theme.TEXT);
                 if (activeOpt) {
@@ -1383,7 +1383,7 @@ public final class VideoPlayer {
             stage.setLayoutParams(new LinearLayout.LayoutParams(-1, value ? 0 : defaultVideoHeight, value ? 1 : 0));
             overlayExpand.setImageDrawable(new VectorIcon(activity,
                 value ? VectorIcon.Kind.FULLSCREEN_EXIT : VectorIcon.Kind.FULLSCREEN,
-                22, Theme.WHITE));
+                22, Theme.TEXT));
             overlayExpand.setContentDescription(text(value ? "Exit fullscreen" : "Fullscreen"));
             Window window = dialog.getWindow();
             if (window != null) {
@@ -1511,7 +1511,7 @@ public final class VideoPlayer {
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(Theme.dp(activity, 12), 0, Theme.dp(activity, 14), 0);
-            setBackground(Theme.rounded(activity, Theme.SURFACE, Theme.RADIUS_PILL_DP));
+            setBackground(Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
 
             icon = new ImageView(activity);
             icon.setImageDrawable(new VectorIcon(activity, kind, 18, Theme.TEXT));
@@ -1532,8 +1532,8 @@ public final class VideoPlayer {
             text.setText(labelText);
             text.setTextColor(tint);
             setBackground(selected
-                ? Theme.roundedOutlined(activity, Theme.SURFACE_SELECTED, Theme.RADIUS_PILL_DP, Theme.ACCENT, 1)
-                : Theme.rounded(activity, Theme.SURFACE, Theme.RADIUS_PILL_DP));
+                ? Theme.roundedOutlined(activity, Theme.SELECTED, Theme.RADIUS_DP, Theme.ACCENT, 1)
+                : Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
         }
     }
 
@@ -1550,8 +1550,8 @@ public final class VideoPlayer {
             this.activity = activity;
             trackPaint.setColor(Theme.SEEK_TRACK);
             progressPaint.setColor(Theme.ACCENT);
-            sponsorPaint.setColor(Theme.SPONSOR_MARKER);
-            skippedPaint.setColor(Theme.SPONSOR_SKIPPED);
+            sponsorPaint.setColor(Theme.SPONSOR);
+            skippedPaint.setColor(Theme.INTRO);
         }
 
         void setSegments(JSONArray segments, double duration) {
@@ -1646,8 +1646,8 @@ public final class VideoPlayer {
             ImageButton backward = iconAction(activity, VectorIcon.Kind.BACK_10, player.text("Back 10 seconds"), Theme.TEXT);
             backward.setOnClickListener(v -> player.seekBy(-10));
 
-            play = iconAction(activity, VectorIcon.Kind.PLAY, player.text("Play"), Theme.WHITE);
-            play.setBackground(Theme.rounded(activity, Theme.ACCENT_STRONG, Theme.RADIUS_M_DP));
+            play = iconAction(activity, VectorIcon.Kind.PLAY, player.text("Play"), Theme.TEXT);
+            play.setBackground(Theme.rounded(activity, Theme.ACCENT, Theme.RADIUS_DP));
             play.setOnClickListener(v -> player.togglePlayPause());
 
             ImageButton forward = iconAction(activity, VectorIcon.Kind.FORWARD_10, player.text("Forward 10 seconds"), Theme.TEXT);
@@ -1787,7 +1787,7 @@ public final class VideoPlayer {
         private void updatePlaying(boolean playing) {
             play.setImageDrawable(new VectorIcon(player.activity,
                 playing ? VectorIcon.Kind.PAUSE : VectorIcon.Kind.PLAY,
-                22, Theme.WHITE));
+                22, Theme.TEXT));
             play.setContentDescription(player.text(playing ? "Pause" : "Play"));
         }
 
@@ -1937,7 +1937,7 @@ public final class VideoPlayer {
         button.setTextColor(Theme.TEXT);
         button.setTextSize(13);
         button.setPadding(Theme.dp(activity, 12), 0, Theme.dp(activity, 12), 0);
-        button.setBackground(Theme.rounded(activity, Theme.SURFACE, Theme.RADIUS_M_DP));
+        button.setBackground(Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
         return button;
     }
 

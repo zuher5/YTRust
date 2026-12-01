@@ -3,32 +3,41 @@ package io.github.zuher5.ytrust;
 import android.app.Activity;
 import android.graphics.drawable.GradientDrawable;
 
+// Sumber nilai: docs/design/DESIGN_SYSTEM.md §1/§3/§5. Satu-satunya file
+// yang boleh berisi literal warna di sisi Java (AGENTS.md aturan keras 1).
 final class Theme {
     private Theme() {}
 
-    static final int BG = 0xFF151619;
-    static final int SURFACE = 0xFF1F2026;
-    static final int SURFACE_PRESSED = 0xFF2C2D35;
-    static final int SURFACE_SELECTED = 0xFF2A1D22;
-    static final int ACCENT = 0xFFF36B82;
-    static final int ACCENT_STRONG = 0xFFC8203C;
-    static final int TEXT = 0xFFF6F6FA;
-    static final int TEXT_2 = 0xFFC3C2CE;
-    static final int TEXT_3 = 0xFF9294A0;
-    static final int DANGER = 0xFFFF9CAC;
-    static final int BORDER = 0xFF2C2D35;
-    static final int BADGE_BG = 0xDE151619;
-    static final int STAGE_BG = 0xFF000000;
-    static final int OVERLAY_SCRIM = 0x99000000;
-    static final int WHITE = 0xFFFFFFFF;
-    static final int SPONSOR_MARKER = 0xFFE7A33E;
-    static final int SPONSOR_SKIPPED = 0xFF36CE78;
-    static final int SEEK_TRACK = 0x55C3C2CE;
+    static final int BG             = 0xFF222222;
+    static final int CARD           = 0xFF313131;
+    static final int CARD_CONTRAST  = 0xFF474747;
+    static final int DIALOG         = 0xFF424242;
+    static final int SEPARATOR      = 0x0AFFFFFF;
+    static final int SELECTED       = 0x2AFFFFFF;
+    static final int BORDER         = 0x33FFFFFF;
+    static final int OVERLAY        = 0x64000000;
+    static final int ACCENT         = 0xFFFF5252;
+    static final int ACCENT_DIM     = 0xFF992722;
+    static final int TEXT           = 0xFFFFFFFF;
+    static final int TEXT_2         = 0xFFC9CACB;
+    static final int TEXT_3         = 0xFF9E9E9E;
+    static final int DURATION_BG    = 0xAA000000;
+    static final int DURATION_TEXT  = 0xEEFFFFFF;
+    static final int LIVE_BG        = 0xC8E53935;
+    static final int SPONSOR        = 0xFFE7A33E;
+    static final int INTRO          = 0xFF00D400;
+    static final int SELFPROMO      = 0xFFFFFF00;
 
-    static final int RADIUS_S_DP = 6;
-    static final int RADIUS_M_DP = 10;
-    static final int RADIUS_L_DP = 14;
-    static final int RADIUS_PILL_DP = 18;
+    // Latar stage video (hitam murni, di luar tabel token §1)
+    static final int STAGE_BG       = 0xFF000000;
+    // Track seekbar: putih 30% (mockup overlay player)
+    static final int SEEK_TRACK     = 0x4DFFFFFF;
+    // Switch SettingRow (DESIGN_SYSTEM §5)
+    static final int SWITCH_TRACK_OFF = 0xFF6E6E6E;
+    static final int SWITCH_THUMB_OFF = 0xFFBDBDBD;
+
+    static final int RADIUS_DP       = 2;
+    static final int RADIUS_SHEET_DP = 12;
 
     static int dp(Activity activity, int value) {
         return Math.round(activity.getResources().getDisplayMetrics().density * value);
