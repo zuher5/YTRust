@@ -475,142 +475,89 @@ component SkeletonCard inherits Rectangle {
     }
 }
 
-component VideoCard inherits Rectangle {
+// Baris video 96dp — DESIGN_SYSTEM §5 StreamItem.
+// Tanpa tombol Save di dalam baris, tanpa avatar; aksi lewat long-press menu.
+component StreamItem inherits Rectangle {
     in property <VideoRow> video;
     callback watch;
-    callback save;
-    callback open-channel;
 
-    property <length> frame-height: min(self.width * 9 / 16, 255px);
+    height: 96px;
+    background: touch.pressed ? Theme.selected : transparent;
+    accessible-role: button;
+    accessible-label: root.video.title + ", " + root.video.channel;
 
-    VerticalLayout {
-        spacing: 8px;
-        padding-bottom: 14px;
-        preview := Rectangle {
-            height: root.frame-height;
-            border-radius: Theme.radius;
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 6px;
+
+        // Thumbnail 124×70dp, latar hitam, badge durasi/LIVE kanan-bawah
+        Rectangle {
+            width: 124px;
+            height: 70px;
+            background: Theme.stage-bg;
             clip: true;
-            background: Theme.card;
-            border-color: Theme.accent;
-            border-width: player-focus.has-focus ? 2px : 0px;
-            accessible-role: button;
-            accessible-label: root.video.title;
-
             if root.video.has-thumbnail: Image {
                 width: parent.width;
                 height: parent.height;
                 source: root.video.thumbnail;
                 image-fit: cover;
             }
-            if !root.video.has-thumbnail: VerticalLayout {
-                alignment: center;
-                padding: 16px;
-                spacing: 8px;
-                Symbol {
-                    width: 28px;
-                    height: 28px;
-                    x: (parent.width - self.width) / 2;
-                    glyph: Glyph.play;
-                    filled: true;
-                    tint: Theme.text-3;
-                }
-                Text {
-                    text: root.video.title;
-                    color: Theme.text-2;
-                    font-size: Theme.f-body;
-                    font-weight: Theme.w-regular;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                }
+            if !root.video.has-thumbnail: Symbol {
+                width: 24px;
+                height: 24px;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                glyph: Glyph.play;
+                tint: Theme.text-3;
             }
             if root.video.duration != "" || root.video.short: Rectangle {
-                x: parent.width - self.width - 9px;
-                y: parent.height - self.height - 8px;
-                width: max(56px, badge-label.preferred-width + 14px);
-                height: 22px;
-                border-radius: Theme.radius;
+                x: parent.width - self.width - 2px;
+                y: parent.height - self.height - 2px;
+                height: badge-t.preferred-height + 2px;
+                min-width: badge-t.preferred-width + 10px;
                 background: Theme.duration-bg;
-                badge-label := Text {
+                badge-t := Text {
                     text: root.video.short ? UiText.tr("Shorts") : root.video.duration;
-                    color: Theme.text;
-                    font-size: Theme.f-meta;
-                    font-weight: Theme.w-regular;
+                    color: Theme.duration-text;
+                    font-size: Theme.f-badge;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
             }
-            player-focus := FocusScope {
-                key-pressed(event) => {
-                    if (event.text == Key.Return || event.text == " ") {
-                        root.watch();
-                        return accept;
-                    }
-                    reject
-                }
-            }
-            TouchArea { clicked => { root.watch(); } }
         }
 
-        HorizontalLayout {
-            spacing: 6px;
-            VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: 2px;
-                Rectangle {
-                    min-height: 24px;
-                    Text {
-                        text: root.video.title;
-                        width: parent.width;
-                        color: Theme.text;
-                        font-size: Theme.f-title;
-                        font-weight: Theme.w-regular;
-                        wrap: word-wrap;
-                    }
-                    TouchArea { clicked => { root.watch(); } }
-                }
-                if root.video.channel != "": Rectangle {
-                    min-height: 44px;
-                    accessible-role: button;
-                    accessible-label: root.video.channel;
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 2px;
-                        Text {
-                            text: root.video.channel;
-                            color: Theme.text-2;
-                            font-size: Theme.f-body;
-                            font-weight: Theme.w-regular;
-                            overflow: elide;
-                        }
-                        if root.video.views != "" || root.video.published != "": Text {
-                            text: root.video.views + (root.video.views != "" && root.video.published != "" ? " · " : "") + root.video.published;
-                            color: Theme.text-3;
-                            font-size: Theme.f-meta;
-                            overflow: elide;
-                        }
-                    }
-                    TouchArea {
-                        enabled: root.video.channel-id != "";
-                        clicked => { root.open-channel(); }
-                    }
-                }
-                if root.video.channel == "" && (root.video.views != "" || root.video.published != ""): Text {
-                    text: root.video.views + (root.video.views != "" && root.video.published != "" ? " · " : "") + root.video.published;
-                    color: Theme.text-3;
-                    font-size: Theme.f-meta;
-                    overflow: elide;
-                }
+        // Teks: judul 14sp 2 baris, uploader 11sp, metadata 12sp
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                height: Theme.f-body * 2.6;
+                text: root.video.title;
+                color: Theme.text;
+                font-size: Theme.f-body;
+                font-weight: Theme.w-regular;
+                wrap: word-wrap;
+                overflow: elide;
+                vertical-alignment: top;
             }
-            IconButton {
-                glyph: root.video.saved ? Glyph.bookmark-filled : Glyph.bookmark;
-                filled: root.video.saved;
-                accent: root.video.saved;
-                description: root.video.saved ? UiText.tr("Saved") : UiText.tr("Save");
-                pressed => { root.save(); }
+            if root.video.channel != "": Text {
+                text: root.video.channel;
+                color: Theme.text-2;
+                font-size: Theme.f-badge;
+                overflow: elide;
+            }
+            if root.video.views != "" || root.video.published != "": Text {
+                text: root.video.views + (root.video.views != "" && root.video.published != "" ? " • " : "") + root.video.published;
+                color: Theme.text-3;
+                font-size: Theme.f-meta;
+                overflow: elide;
             }
         }
     }
+    touch := TouchArea { clicked => { root.watch(); } }
 }
+
 
 export component YTRustWindow inherits Window {
     title: "YTRust";
@@ -1185,13 +1132,9 @@ export component YTRustWindow inherits Window {
                     root.load-more();
                 }
             }
-            for video in root.videos: VideoCard {
-                width: min(list.visible-width, 560px);
-                x: max(0px, (list.visible-width - self.width) / 2);
+            for video in root.videos: StreamItem {
                 video: video;
                 watch => { root.watch(video.id); }
-                save => { root.save(video.id); }
-                open-channel => { root.open-channel(video.channel-id, video.channel); }
             }
         }
 
