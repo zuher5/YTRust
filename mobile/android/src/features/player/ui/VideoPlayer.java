@@ -761,10 +761,7 @@ public final class VideoPlayer {
 
         private ActionChip addChip(LinearLayout row, VectorIcon.Kind kind, String textLabel, Runnable action) {
             ActionChip chip = new ActionChip(activity, kind, textLabel);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Theme.dp(activity, 44));
-            if (row.getChildCount() > 0) {
-                lp.setMarginStart(Theme.dp(activity, 8));
-            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Theme.dp(activity, 80), Theme.dp(activity, 55));
             chip.setOnClickListener(v -> action.run());
             row.addView(chip, lp);
             return chip;
@@ -1571,6 +1568,8 @@ public final class VideoPlayer {
         @Override public void onActivitySaveInstanceState(Activity host, Bundle out) {}
     }
 
+    // ControlButton 80×55dp: ikon 20dp di atas, label 12sp di bawah, gap 2dp.
+    // Aktif: ikon + label accent (DESIGN_SYSTEM §5)
     private static final class ActionChip extends LinearLayout {
         private final Activity activity;
         private final ImageView icon;
@@ -1579,32 +1578,31 @@ public final class VideoPlayer {
         ActionChip(Activity activity, VectorIcon.Kind kind, String labelText) {
             super(activity);
             this.activity = activity;
-            setOrientation(HORIZONTAL);
-            setGravity(Gravity.CENTER_VERTICAL);
-            setPadding(Theme.dp(activity, 12), 0, Theme.dp(activity, 14), 0);
-            setBackground(Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER);
+            setPadding(Theme.dp(activity, 6), Theme.dp(activity, 6), Theme.dp(activity, 6), Theme.dp(activity, 6));
+            setBackgroundColor(Color.TRANSPARENT);
 
             icon = new ImageView(activity);
-            icon.setImageDrawable(new VectorIcon(activity, kind, 18, Theme.TEXT));
-            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(Theme.dp(activity, 18), Theme.dp(activity, 18));
-            iconLp.setMarginEnd(Theme.dp(activity, 6));
-            addView(icon, iconLp);
+            icon.setImageDrawable(new VectorIcon(activity, kind, 20, Theme.TEXT));
+            addView(icon, new LinearLayout.LayoutParams(Theme.dp(activity, 20), Theme.dp(activity, 20)));
 
             text = new TextView(activity);
             text.setText(labelText);
-            text.setTextSize(13);
+            text.setTextSize(12);
             text.setTextColor(Theme.TEXT);
-            addView(text, new LinearLayout.LayoutParams(-2, -2));
+            text.setGravity(Gravity.CENTER);
+            text.setMaxLines(1);
+            LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(-2, -2);
+            textLp.topMargin = Theme.dp(activity, 2);
+            addView(text, textLp);
         }
 
         void setSelectedState(boolean selected, VectorIcon.Kind kind, String labelText) {
             int tint = selected ? Theme.ACCENT : Theme.TEXT;
-            icon.setImageDrawable(new VectorIcon(activity, kind, 18, tint));
+            icon.setImageDrawable(new VectorIcon(activity, kind, 20, tint));
             text.setText(labelText);
             text.setTextColor(tint);
-            setBackground(selected
-                ? Theme.roundedOutlined(activity, Theme.SELECTED, Theme.RADIUS_DP, Theme.ACCENT, 1)
-                : Theme.rounded(activity, Theme.CARD, Theme.RADIUS_DP));
         }
     }
 
