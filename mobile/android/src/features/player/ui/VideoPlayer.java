@@ -480,7 +480,13 @@ public final class VideoPlayer {
             LinearLayout overlayTop = new LinearLayout(activity);
             overlayTop.setGravity(Gravity.CENTER_VERTICAL);
             overlayClose = iconAction(activity, VectorIcon.Kind.CLOSE, text("Close player"), Theme.TEXT);
-            overlayClose.setOnClickListener(v -> forceClose());
+            overlayClose.setOnClickListener(v -> {
+                if (expanded) {
+                    setExpanded(false);
+                } else {
+                    forceClose();
+                }
+            });
             overlayTop.addView(overlayClose, new LinearLayout.LayoutParams(Theme.dp(activity, 44), Theme.dp(activity, 44)));
             LinearLayout overlayHeading = new LinearLayout(activity);
             overlayHeading.setOrientation(LinearLayout.VERTICAL);
@@ -497,10 +503,10 @@ public final class VideoPlayer {
             overlayTop.addView(overlayHeading, new LinearLayout.LayoutParams(0, -2, 1));
             qualityText = overlayInfo(activity, "720p");
             qualityText.setOnClickListener(v -> openQualitySheet());
-            overlayTop.addView(qualityText, new LinearLayout.LayoutParams(Theme.dp(activity, 48), Theme.dp(activity, 35)));
+            overlayTop.addView(qualityText, new LinearLayout.LayoutParams(-2, Theme.dp(activity, 35)));
             speedText = overlayInfo(activity, "1x");
             speedText.setOnClickListener(v -> openSpeedSheet());
-            overlayTop.addView(speedText, new LinearLayout.LayoutParams(Theme.dp(activity, 48), Theme.dp(activity, 35)));
+            overlayTop.addView(speedText, new LinearLayout.LayoutParams(-2, Theme.dp(activity, 35)));
             stageOverlay.addView(overlayTop, new LinearLayout.LayoutParams(-1, -2));
 
             LinearLayout overlayCenter = new LinearLayout(activity);
@@ -517,7 +523,7 @@ public final class VideoPlayer {
             // Tengah: replay_10 / play / forward_10 = 56 / 72 / 56dp, jarak 36dp
             LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(Theme.dp(activity, 56), Theme.dp(activity, 56));
             LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(Theme.dp(activity, 72), Theme.dp(activity, 72));
-            playLp.setMargins(Theme.dp(activity, 18), 0, Theme.dp(activity, 18), 0);
+            playLp.setMargins(Theme.dp(activity, 36), 0, Theme.dp(activity, 36), 0);
             overlayCenter.addView(ovBack10, sideLp);
             overlayCenter.addView(overlayPlay, playLp);
             overlayCenter.addView(ovFwd10, sideLp);
@@ -526,7 +532,7 @@ public final class VideoPlayer {
             // Zona bawah: waktu 12sp · seekbar · durasi 12sp · fullscreen (padding 16dp)
             LinearLayout overlayBottom = new LinearLayout(activity);
             overlayBottom.setGravity(Gravity.CENTER_VERTICAL);
-            overlayBottom.setPadding(Theme.dp(activity, 4), 0, 0, 0);
+            overlayBottom.setPadding(Theme.dp(activity, 4), 0, Theme.dp(activity, 4), 0);
             overlaySeek = new SeekBar(activity);
             overlaySeek.setMax(1000);
             styleSeekBar(activity, overlaySeek);
@@ -719,10 +725,14 @@ public final class VideoPlayer {
                     if (!usingNative) {
                         return false;
                     }
-                    // Seek 10 dtk per tap; teks akumulatif "10 dtk", "20 dtk",
+                    // Seek 10 dtk per tap di sepertiga kiri/kanan; teks akumulatif,
                     // hilang 500ms setelah tap terakhir (UI_SPEC Layar 4)
-                    float half = stage.getWidth() * 0.5f;
-                    boolean left = e.getX() < half;
+                    float w = stage.getWidth();
+                    boolean left = e.getX() < w / 3f;
+                    boolean right = e.getX() > w * 2f / 3f;
+                    if (!left && !right) {
+                        return false;
+                    }
                     double delta = left ? -10.0 : 10.0;
                     long now = SystemClock.uptimeMillis();
                     if (now - lastDoubleTapAt > 500 || (pendingSeekAccum < 0) != left) {
@@ -737,6 +747,16 @@ public final class VideoPlayer {
                     uiHandler.removeCallbacks(hideSeekPulse);
                     uiHandler.postDelayed(hideSeekPulse, 500);
                     return true;
+                }
+
+                @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                    if (!expanded && !shorts && e1 != null && e2 != null
+                        && e2.getY() - e1.getY() > Theme.dp(activity, 56)
+                        && Math.abs(vy) > Math.abs(vx)) {
+                        minimize();
+                        return true;
+                    }
+                    return false;
                 }
             });
             stage.setOnTouchListener((v, event) -> {
@@ -761,7 +781,8 @@ public final class VideoPlayer {
 
         private ActionChip addChip(LinearLayout row, VectorIcon.Kind kind, String textLabel, Runnable action) {
             ActionChip chip = new ActionChip(activity, kind, textLabel);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Theme.dp(activity, 80), Theme.dp(activity, 55));
+            chip.setMinimumWidth(Theme.dp(activity, 80));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Theme.dp(activity, 55));
             chip.setOnClickListener(v -> action.run());
             row.addView(chip, lp);
             return chip;
@@ -1162,7 +1183,7 @@ public final class VideoPlayer {
             int count = commentsContainer.getChildCount();
             if (count > 1) {
                 View last = commentsContainer.getChildAt(count - 1);
-                if (last instanceof Button) {
+                if ("show-more".equals(last.getTag())) {
                     commentsContainer.removeViewAt(count - 1);
                 }
             }
@@ -1196,6 +1217,7 @@ public final class VideoPlayer {
             if (shownCommentsCount < allComments.length()) {
                 // Baris "Tampilkan komentar lain" 48dp, teks aksen tunggal
                 TextView showMore = label(text("Show more") + " (" + (allComments.length() - shownCommentsCount) + ")", 14, Theme.ACCENT);
+                showMore.setTag("show-more");
                 showMore.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
                 showMore.setGravity(Gravity.CENTER);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Theme.dp(activity, 48));
@@ -1456,6 +1478,10 @@ public final class VideoPlayer {
             toolbar.setVisibility(value ? View.GONE : View.VISIBLE);
             details.setVisibility(value ? View.GONE : View.VISIBLE);
             stage.setLayoutParams(new LinearLayout.LayoutParams(-1, value ? 0 : defaultVideoHeight, value ? 1 : 0));
+            overlayClose.setImageDrawable(new VectorIcon(activity,
+                value ? VectorIcon.Kind.BACK : VectorIcon.Kind.CLOSE,
+                22, Theme.TEXT));
+            overlayClose.setContentDescription(text(value ? "Back" : "Close player"));
             overlayExpand.setImageDrawable(new VectorIcon(activity,
                 value ? VectorIcon.Kind.FULLSCREEN_EXIT : VectorIcon.Kind.FULLSCREEN,
                 22, Theme.TEXT));
@@ -1597,6 +1623,7 @@ public final class VideoPlayer {
             text.setTextColor(Theme.TEXT);
             text.setGravity(Gravity.CENTER);
             text.setMaxLines(1);
+            text.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(-2, -2);
             textLp.topMargin = Theme.dp(activity, 2);
             addView(text, textLp);
@@ -1842,6 +1869,8 @@ public final class VideoPlayer {
         view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         view.setTextColor(Theme.TEXT);
         view.setGravity(Gravity.CENTER);
+        view.setMinWidth(Theme.dp(activity, 40));
+        view.setPadding(Theme.dp(activity, 8), 0, Theme.dp(activity, 8), 0);
         view.setContentDescription(initial);
         return view;
     }

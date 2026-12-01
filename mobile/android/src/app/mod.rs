@@ -237,6 +237,17 @@ fn bind_navigation(window: &YTRustWindow, state: &State) {
     });
 
     let (target, app) = (window.as_weak(), state.clone());
+    window.on_remove_recent_search(move |query| {
+        let Some(ui) = target.upgrade() else { return };
+        edit_library(&ui, &app, |library| {
+            library
+                .recent_searches
+                .retain(|saved| saved != query.as_str());
+        });
+        sync_recent_searches(&ui, &app.borrow().library.recent_searches);
+    });
+
+    let (target, app) = (window.as_weak(), state.clone());
     window.on_open_channel(move |id, name| {
         let Some(ui) = target.upgrade() else { return };
         if !youtube::is_channel_id(&id) {
@@ -522,14 +533,13 @@ fn bind_settings(window: &YTRustWindow, state: &State) {
 
     let target = window.as_weak();
     window.on_open_source(move || {
-        if let Some(ui) = target.upgrade() {
-            if rustferry::system::open_url(
+        if let Some(ui) = target.upgrade()
+            && rustferry::system::open_url(
                 "https://github.com/zuher5/YTRust/tree/main/mobile/android",
             )
             .is_err()
-            {
-                ui.set_notice("Could not open the source".into());
-            }
+        {
+            ui.set_notice("Could not open the source".into());
         }
     });
 
@@ -1377,12 +1387,12 @@ fn load_video_comments(ui: &YTRustWindow, number: i32, id: String) {
                 .into_iter()
                 .map(|(author, body)| serde_json::json!({ "author": author, "body": body }))
                 .collect();
-            if !items.is_empty() {
-                if let Ok(packet) = serde_json::to_string(&items) {
-                    let _ = target.upgrade_in_event_loop(move |_| {
-                        player::set_comments(number, &id, &packet);
-                    });
-                }
+            if !items.is_empty()
+                && let Ok(packet) = serde_json::to_string(&items)
+            {
+                let _ = target.upgrade_in_event_loop(move |_| {
+                    player::set_comments(number, &id, &packet);
+                });
             }
         });
 }
