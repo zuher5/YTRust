@@ -21,6 +21,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.Rational;
 import android.view.GestureDetector;
@@ -297,9 +298,14 @@ public final class VideoPlayer {
         final FrameLayout stage;
         final LinearLayout stageOverlay;
         final TextView overlayTitle;
+        final TextView overlayChannel;
+        final ImageButton overlayClose;
+        final TextView qualityText;
+        final TextView speedText;
         final ImageButton overlayPlay;
         final SeekBar overlaySeek;
         final TextView overlayTime;
+        final TextView overlayTimeTotal;
         final ImageButton overlayExpand;
         final TextView seekPulse;
         final TextView shortsCounter;
@@ -319,18 +325,16 @@ public final class VideoPlayer {
         final ActionChip saveChip;
         final ActionChip audioChip;
         final ActionChip captionsChip;
-        final Button qualityButton;
-        final Button speedButton;
         final ImageButton previous;
         final ImageButton next;
         final ScrollView details;
-        final Transport transport;
         final int defaultVideoHeight;
         final int maxCompactHeight;
         final Handler uiHandler = new Handler(Looper.getMainLooper());
         final Runnable hideSkipBadge;
         final Runnable hideSeekPulse;
         final Runnable hideOverlayTask;
+        final Runnable clockPoll;
 
         int index;
         boolean more;
@@ -348,6 +352,8 @@ public final class VideoPlayer {
         boolean overlayDragging;
         JSONArray segments;
         final Set<Integer> skippedSegments = new HashSet<>();
+        double pendingSeekAccum;
+        long lastDoubleTapAt;
         JSONArray allComments;
         int shownCommentsCount;
         boolean expanded;
@@ -461,46 +467,65 @@ public final class VideoPlayer {
             spinParams.gravity = Gravity.CENTER;
             stage.addView(loadingSpinner, spinParams);
 
-            // Stage tap / double-tap gesture overlay (P2)
+            // Stage tap / double-tap gesture overlay (UI_SPEC Layar 4)
+            // Kontrol hidup DI ATAS video: auto-hide 3s, fade 250ms, dim overlay
             stageOverlay = new LinearLayout(activity);
             stageOverlay.setOrientation(LinearLayout.VERTICAL);
             stageOverlay.setBackgroundColor(Theme.OVERLAY);
             stageOverlay.setPadding(Theme.dp(activity, 12), Theme.dp(activity, 10), Theme.dp(activity, 12), Theme.dp(activity, 10));
             stageOverlay.setVisibility(View.GONE);
 
+            // Zona atas: close kiri, judul 15sp bold + channel 12sp, kualitas/kecepatan 13sp bold
             LinearLayout overlayTop = new LinearLayout(activity);
             overlayTop.setGravity(Gravity.CENTER_VERTICAL);
-            overlayTitle = label("", 14, Theme.TEXT);
+            overlayClose = iconAction(activity, VectorIcon.Kind.CLOSE, text("Close player"), Theme.TEXT);
+            overlayClose.setOnClickListener(v -> forceClose());
+            overlayTop.addView(overlayClose, new LinearLayout.LayoutParams(Theme.dp(activity, 44), Theme.dp(activity, 44)));
+            LinearLayout overlayHeading = new LinearLayout(activity);
+            overlayHeading.setOrientation(LinearLayout.VERTICAL);
+            overlayHeading.setGravity(Gravity.CENTER_VERTICAL);
+            overlayTitle = label("", 15, Theme.TEXT);
             overlayTitle.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             overlayTitle.setSingleLine(true);
             overlayTitle.setEllipsize(TextUtils.TruncateAt.END);
-            overlayTop.addView(overlayTitle, new LinearLayout.LayoutParams(0, -2, 1));
+            overlayHeading.addView(overlayTitle, new LinearLayout.LayoutParams(-1, -2));
+            overlayChannel = label("", 12, Theme.TEXT_2);
+            overlayChannel.setSingleLine(true);
+            overlayChannel.setEllipsize(TextUtils.TruncateAt.END);
+            overlayHeading.addView(overlayChannel, new LinearLayout.LayoutParams(-1, -2));
+            overlayTop.addView(overlayHeading, new LinearLayout.LayoutParams(0, -2, 1));
+            qualityText = overlayInfo(activity, "720p");
+            qualityText.setOnClickListener(v -> openQualitySheet());
+            overlayTop.addView(qualityText, new LinearLayout.LayoutParams(Theme.dp(activity, 48), Theme.dp(activity, 35)));
+            speedText = overlayInfo(activity, "1x");
+            speedText.setOnClickListener(v -> openSpeedSheet());
+            overlayTop.addView(speedText, new LinearLayout.LayoutParams(Theme.dp(activity, 48), Theme.dp(activity, 35)));
             stageOverlay.addView(overlayTop, new LinearLayout.LayoutParams(-1, -2));
 
             LinearLayout overlayCenter = new LinearLayout(activity);
             overlayCenter.setGravity(Gravity.CENTER);
-            ImageButton ovBack10 = iconAction(activity, VectorIcon.Kind.BACK_10, text("Back 10 seconds"), Theme.TEXT);
-            ovBack10.setBackground(Theme.rounded(activity, Theme.CARD, 22));
+            ImageButton ovBack10 = iconAction(activity, VectorIcon.Kind.BACK_10, text("Back 10 seconds"), Theme.TEXT, 38);
             ovBack10.setOnClickListener(v -> { seekBy(-10); scheduleOverlayHide(); });
 
-            overlayPlay = iconAction(activity, VectorIcon.Kind.PLAY, text("Play"), Theme.TEXT);
-            overlayPlay.setBackground(Theme.rounded(activity, Theme.ACCENT, 28));
+            overlayPlay = iconAction(activity, VectorIcon.Kind.PLAY, text("Play"), Theme.TEXT, 56);
             overlayPlay.setOnClickListener(v -> { togglePlayPause(); scheduleOverlayHide(); });
 
-            ImageButton ovFwd10 = iconAction(activity, VectorIcon.Kind.FORWARD_10, text("Forward 10 seconds"), Theme.TEXT);
-            ovFwd10.setBackground(Theme.rounded(activity, Theme.CARD, 22));
+            ImageButton ovFwd10 = iconAction(activity, VectorIcon.Kind.FORWARD_10, text("Forward 10 seconds"), Theme.TEXT, 38);
             ovFwd10.setOnClickListener(v -> { seekBy(10); scheduleOverlayHide(); });
 
-            LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(Theme.dp(activity, 44), Theme.dp(activity, 44));
-            LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(Theme.dp(activity, 56), Theme.dp(activity, 56));
-            playLp.setMargins(Theme.dp(activity, 20), 0, Theme.dp(activity, 20), 0);
+            // Tengah: replay_10 / play / forward_10 = 56 / 72 / 56dp, jarak 36dp
+            LinearLayout.LayoutParams sideLp = new LinearLayout.LayoutParams(Theme.dp(activity, 56), Theme.dp(activity, 56));
+            LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(Theme.dp(activity, 72), Theme.dp(activity, 72));
+            playLp.setMargins(Theme.dp(activity, 18), 0, Theme.dp(activity, 18), 0);
             overlayCenter.addView(ovBack10, sideLp);
             overlayCenter.addView(overlayPlay, playLp);
             overlayCenter.addView(ovFwd10, sideLp);
             stageOverlay.addView(overlayCenter, new LinearLayout.LayoutParams(-1, 0, 1));
 
+            // Zona bawah: waktu 12sp · seekbar · durasi 12sp · fullscreen (padding 16dp)
             LinearLayout overlayBottom = new LinearLayout(activity);
             overlayBottom.setGravity(Gravity.CENTER_VERTICAL);
+            overlayBottom.setPadding(Theme.dp(activity, 4), 0, 0, 0);
             overlaySeek = new SeekBar(activity);
             overlaySeek.setMax(1000);
             styleSeekBar(activity, overlaySeek);
@@ -518,15 +543,16 @@ public final class VideoPlayer {
                 }
                 @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) {
                     if (user && durationSecs > 0) {
-                        overlayTime.setText(formatTime((long) (durationSecs * progress / bar.getMax()))
-                            + " / " + formatTime((long) durationSecs));
+                        overlayTime.setText(formatTime((long) (durationSecs * progress / bar.getMax())));
                     }
                 }
             });
-            overlayBottom.addView(overlaySeek, new LinearLayout.LayoutParams(0, Theme.dp(activity, 32), 1));
-            overlayTime = label("0:00 / 0:00", 12, Theme.TEXT);
-            overlayTime.setPadding(Theme.dp(activity, 8), 0, Theme.dp(activity, 4), 0);
+            overlayTime = label("0:00", 12, Theme.TEXT);
             overlayBottom.addView(overlayTime, new LinearLayout.LayoutParams(-2, -2));
+            overlayBottom.addView(overlaySeek, new LinearLayout.LayoutParams(0, Theme.dp(activity, 32), 1));
+            overlayTimeTotal = label("0:00", 12, Theme.TEXT);
+            overlayTimeTotal.setPadding(Theme.dp(activity, 4), 0, Theme.dp(activity, 4), 0);
+            overlayBottom.addView(overlayTimeTotal, new LinearLayout.LayoutParams(-2, -2));
             overlayExpand = iconAction(activity, VectorIcon.Kind.FULLSCREEN, text("Fullscreen"), Theme.TEXT);
             overlayExpand.setOnClickListener(v -> { setExpanded(!expanded); scheduleOverlayHide(); });
             overlayBottom.addView(overlayExpand, new LinearLayout.LayoutParams(Theme.dp(activity, 44), Theme.dp(activity, 44)));
@@ -570,6 +596,7 @@ public final class VideoPlayer {
             hideSkipBadge = () -> skipBadge.setVisibility(View.GONE);
             hideSeekPulse = () -> seekPulse.setVisibility(View.GONE);
             hideOverlayTask = () -> setOverlayVisible(false);
+            clockPoll = this::pollClock;
 
             attachStageGestures();
 
@@ -585,15 +612,8 @@ public final class VideoPlayer {
                 screen.addView(stage, new LinearLayout.LayoutParams(-1, defaultVideoHeight));
             }
 
-            transport = shorts ? null : new Transport(this);
-            if (transport != null) {
-                screen.addView(transport, new LinearLayout.LayoutParams(-1, -2));
-                qualityButton = transport.qualityButton;
-                speedButton = transport.speedButton;
-            } else {
-                qualityButton = null;
-                speedButton = null;
-            }
+            // Transport di bawah video dihapus (UI_SPEC Layar 4): semua kontrol
+            // hidup di stageOverlay di atas video.
 
             details = new ScrollView(activity);
             details.setFillViewport(false);
@@ -699,13 +719,23 @@ public final class VideoPlayer {
                     if (!usingNative) {
                         return false;
                     }
+                    // Seek 10 dtk per tap; teks akumulatif "10 dtk", "20 dtk",
+                    // hilang 500ms setelah tap terakhir (UI_SPEC Layar 4)
                     float half = stage.getWidth() * 0.5f;
-                    double delta = e.getX() < half ? -10.0 : 10.0;
+                    boolean left = e.getX() < half;
+                    double delta = left ? -10.0 : 10.0;
+                    long now = SystemClock.uptimeMillis();
+                    if (now - lastDoubleTapAt > 500 || (pendingSeekAccum < 0) != left) {
+                        pendingSeekAccum = 0;
+                    }
+                    lastDoubleTapAt = now;
+                    pendingSeekAccum += delta;
                     seekBy(delta);
-                    seekPulse.setText(delta < 0 ? "-10s" : "+10s");
+                    int shown = (int) Math.abs(pendingSeekAccum);
+                    seekPulse.setText((left ? "-" : "+") + shown + "s");
                     seekPulse.setVisibility(View.VISIBLE);
                     uiHandler.removeCallbacks(hideSeekPulse);
-                    uiHandler.postDelayed(hideSeekPulse, 700);
+                    uiHandler.postDelayed(hideSeekPulse, 500);
                     return true;
                 }
             });
@@ -745,7 +775,7 @@ public final class VideoPlayer {
             stageOverlay.setVisibility(overlayVisible ? View.VISIBLE : View.GONE);
             if (overlayVisible) {
                 stageOverlay.setAlpha(0f);
-                stageOverlay.animate().alpha(1f).setDuration(180).start();
+                stageOverlay.animate().alpha(1f).setDuration(250).start();
                 scheduleOverlayHide();
             } else {
                 uiHandler.removeCallbacks(hideOverlayTask);
@@ -774,9 +804,6 @@ public final class VideoPlayer {
                         playingNow = playing;
                         if (dur > 0) {
                             loadingSpinner.setVisibility(View.GONE);
-                        }
-                        if (transport != null) {
-                            transport.updateNativeState(cur, dur, playing);
                         }
                         updateOverlayState(cur, dur, playing);
                         if (stateChanged && minimized) {
@@ -818,10 +845,61 @@ public final class VideoPlayer {
             overlayPlay.setContentDescription(text(playing ? "Pause" : "Play"));
             if (dur > 0) {
                 overlaySeek.setEnabled(true);
+                if (segments != null && overlaySeek.getProgressDrawable() instanceof SponsorTrackDrawable) {
+                    ((SponsorTrackDrawable) overlaySeek.getProgressDrawable()).setSegments(segments, dur);
+                }
                 if (!overlayDragging) {
                     overlaySeek.setProgress((int) Math.round(1000 * Math.min(1, Math.max(0, cur / dur))));
-                    overlayTime.setText(formatTime((long) cur) + " / " + formatTime((long) dur));
+                    overlayTime.setText(formatTime((long) cur));
+                    overlayTimeTotal.setText(formatTime((long) dur));
                 }
+            }
+        }
+
+        // Poll state untuk jalur WebView fallback (pengganti poll di Transport)
+        private void pollClock() {
+            if (active != this) {
+                return;
+            }
+            if (!usingNative && !shorts && dialog.isShowing()) {
+                String id = track().id;
+                web.evaluateJavascript("window.streamTubeState && window.streamTubeState()", value -> {
+                    if (active == this && !usingNative && track().id.equals(id)) {
+                        readState(value);
+                    }
+                });
+            }
+            uiHandler.postDelayed(clockPoll, 500);
+        }
+
+        private void readState(String value) {
+            if (value == null || !value.startsWith("[")) {
+                return;
+            }
+            try {
+                JSONArray state = new JSONArray(value);
+                double dur = state.optDouble(1, 0);
+                if (!Double.isFinite(dur) || dur <= 0) {
+                    return;
+                }
+                durationSecs = dur;
+                double cur = state.optDouble(0, 0);
+                currentSecs = cur;
+                overlaySeek.setEnabled(true);
+                if (!overlayDragging) {
+                    overlaySeek.setProgress((int) Math.round(1000 * Math.min(1, Math.max(0, cur / dur))));
+                    overlayTime.setText(formatTime((long) cur));
+                    overlayTimeTotal.setText(formatTime((long) dur));
+                }
+                boolean playing = state.optInt(2) == 1 || state.optInt(2) == 3;
+                if (playingNow != playing) {
+                    playingNow = playing;
+                    if (minimized) {
+                        event(session, MINI_STATE, playing ? "1" : "0");
+                    }
+                }
+            } catch (JSONException invalid) {
+                // Frame still loading.
             }
         }
 
@@ -831,9 +909,7 @@ public final class VideoPlayer {
             chrome.window = dialog.getWindow();
             activity.getApplication().registerActivityLifecycleCallbacks(this);
             watch();
-            if (transport != null) {
-                transport.start();
-            }
+            uiHandler.post(clockPoll);
         }
 
         void minimize() {
@@ -878,9 +954,7 @@ public final class VideoPlayer {
         }
 
         private void releaseEverything() {
-            if (transport != null) {
-                transport.stop();
-            }
+            uiHandler.removeCallbacks(clockPoll);
             uiHandler.removeCallbacks(hideSkipBadge);
             uiHandler.removeCallbacks(hideSeekPulse);
             uiHandler.removeCallbacks(hideOverlayTask);
@@ -940,6 +1014,10 @@ public final class VideoPlayer {
             playingNow = false;
             durationSecs = 0;
             currentSecs = 0;
+            overlaySeek.setEnabled(false);
+            overlaySeek.setProgress(0);
+            overlayTime.setText("0:00");
+            overlayTimeTotal.setText("0:00");
             if (engine != null) {
                 engine.pause();
                 engine.view().setVisibility(View.VISIBLE);
@@ -947,9 +1025,6 @@ public final class VideoPlayer {
             web.stopLoading();
             web.setVisibility(View.GONE);
             loadingSpinner.setVisibility(View.VISIBLE);
-            if (transport != null) {
-                transport.reset();
-            }
             updateButtons();
             details.scrollTo(0, 0);
             if (minimized) {
@@ -1172,9 +1247,6 @@ public final class VideoPlayer {
         }
 
         private void updateSeekSegments() {
-            if (transport != null) {
-                transport.setSegments(segments, durationSecs);
-            }
             if (overlaySeek != null && overlaySeek.getProgressDrawable() instanceof SponsorTrackDrawable) {
                 ((SponsorTrackDrawable) overlaySeek.getProgressDrawable()).setSegments(segments, durationSecs);
             }
@@ -1202,11 +1274,11 @@ public final class VideoPlayer {
             if (captionsChip != null) {
                 captionsChip.setSelectedState(captionsEnabled, VectorIcon.Kind.CAPTIONS, "CC");
             }
-            if (qualityButton != null) {
-                qualityButton.setText(preferredQuality == 0 ? text("Auto") : preferredQuality + "p");
+            if (qualityText != null) {
+                qualityText.setText(preferredQuality == 0 ? text("Auto") : preferredQuality + "p");
             }
-            if (speedButton != null) {
-                speedButton.setText(String.format(Locale.ROOT, "%.2gx", speed));
+            if (speedText != null) {
+                speedText.setText(String.format(Locale.ROOT, "%.2gx", speed));
             }
         }
 
@@ -1376,10 +1448,6 @@ public final class VideoPlayer {
             expanded = value;
             toolbar.setVisibility(value ? View.GONE : View.VISIBLE);
             details.setVisibility(value ? View.GONE : View.VISIBLE);
-            if (transport != null) {
-                transport.setVisibility(value ? View.GONE : View.VISIBLE);
-                transport.updateExpanded(value);
-            }
             stage.setLayoutParams(new LinearLayout.LayoutParams(-1, value ? 0 : defaultVideoHeight, value ? 1 : 0));
             overlayExpand.setImageDrawable(new VectorIcon(activity,
                 value ? VectorIcon.Kind.FULLSCREEN_EXIT : VectorIcon.Kind.FULLSCREEN,
@@ -1469,9 +1537,7 @@ public final class VideoPlayer {
                 } else {
                     web.onPause();
                 }
-                if (transport != null) {
-                    transport.stop();
-                }
+                uiHandler.removeCallbacks(clockPoll);
             }
         }
 
@@ -1482,9 +1548,8 @@ public final class VideoPlayer {
                 } else {
                     web.onResume();
                 }
-                if (transport != null) {
-                    transport.start();
-                }
+                uiHandler.removeCallbacks(clockPoll);
+                uiHandler.post(clockPoll);
             }
         }
 
@@ -1604,196 +1669,6 @@ public final class VideoPlayer {
         @Override public void setColorFilter(ColorFilter colorFilter) {}
         @Override @SuppressWarnings("deprecation")
         public int getOpacity() { return PixelFormat.TRANSLUCENT; }
-    }
-
-    private static final class Transport extends LinearLayout {
-        private final Player player;
-        private final SeekBar timeline;
-        private final SponsorTrackDrawable trackDrawable;
-        private final TextView time;
-        private final ImageButton play;
-        final Button qualityButton;
-        final Button speedButton;
-        private final ImageButton expand;
-        private final Handler handler = new Handler(Looper.getMainLooper());
-        private final Runnable pollClock = this::poll;
-        private double duration;
-        private boolean dragging;
-
-        Transport(Player player) {
-            super(player.activity);
-            this.player = player;
-            Activity activity = player.activity;
-            setOrientation(VERTICAL);
-            setPadding(Theme.dp(activity, 12), Theme.dp(activity, 4), Theme.dp(activity, 12), Theme.dp(activity, 8));
-            setBackgroundColor(Theme.BG);
-
-            LinearLayout clock = new LinearLayout(activity);
-            clock.setGravity(Gravity.CENTER_VERTICAL);
-            timeline = new SeekBar(activity);
-            timeline.setMax(1000);
-            trackDrawable = styleSeekBar(activity, timeline);
-            timeline.setContentDescription(player.text("Seek"));
-            clock.addView(timeline, new LinearLayout.LayoutParams(0, Theme.dp(activity, 36), 1));
-            time = player.label("0:00 / 0:00", 12, Theme.TEXT_2);
-            time.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-            clock.addView(time, new LinearLayout.LayoutParams(-2, Theme.dp(activity, 36)));
-            addView(clock, new LinearLayout.LayoutParams(-1, -2));
-
-            LinearLayout buttons = new LinearLayout(activity);
-            buttons.setGravity(Gravity.CENTER_VERTICAL);
-
-            ImageButton backward = iconAction(activity, VectorIcon.Kind.BACK_10, player.text("Back 10 seconds"), Theme.TEXT);
-            backward.setOnClickListener(v -> player.seekBy(-10));
-
-            play = iconAction(activity, VectorIcon.Kind.PLAY, player.text("Play"), Theme.TEXT);
-            play.setBackground(Theme.rounded(activity, Theme.ACCENT, Theme.RADIUS_DP));
-            play.setOnClickListener(v -> player.togglePlayPause());
-
-            ImageButton forward = iconAction(activity, VectorIcon.Kind.FORWARD_10, player.text("Forward 10 seconds"), Theme.TEXT);
-            forward.setOnClickListener(v -> player.seekBy(10));
-
-            qualityButton = pillAction(activity, "720p");
-            qualityButton.setContentDescription(player.text("Quality"));
-            qualityButton.setOnClickListener(v -> player.openQualitySheet());
-
-            speedButton = pillAction(activity, "1x");
-            speedButton.setContentDescription(player.text("Speed"));
-            speedButton.setOnClickListener(v -> player.openSpeedSheet());
-
-            expand = iconAction(activity, VectorIcon.Kind.FULLSCREEN, player.text("Fullscreen"), Theme.TEXT);
-            expand.setOnClickListener(v -> player.setExpanded(!player.expanded));
-
-            LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(Theme.dp(activity, 44), Theme.dp(activity, 44));
-            LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(Theme.dp(activity, 56), Theme.dp(activity, 44));
-            playLp.setMargins(Theme.dp(activity, 4), 0, Theme.dp(activity, 4), 0);
-            LinearLayout.LayoutParams chipLp = new LinearLayout.LayoutParams(0, Theme.dp(activity, 44), 1);
-            chipLp.setMarginStart(Theme.dp(activity, 6));
-
-            buttons.addView(backward, iconLp);
-            buttons.addView(play, playLp);
-            buttons.addView(forward, iconLp);
-            buttons.addView(qualityButton, chipLp);
-            buttons.addView(speedButton, chipLp);
-            LinearLayout.LayoutParams expLp = new LinearLayout.LayoutParams(Theme.dp(activity, 44), Theme.dp(activity, 44));
-            expLp.setMarginStart(Theme.dp(activity, 4));
-            buttons.addView(expand, expLp);
-
-            addView(buttons, new LinearLayout.LayoutParams(-1, Theme.dp(activity, 48)));
-
-            timeline.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                @Override public void onStartTrackingTouch(SeekBar bar) { dragging = true; }
-                @Override public void onStopTrackingTouch(SeekBar bar) {
-                    dragging = false;
-                    if (duration > 0) {
-                        player.seekTo(duration * bar.getProgress() / bar.getMax());
-                    }
-                }
-                @Override public void onProgressChanged(SeekBar bar, int progress, boolean user) {
-                    if (user) {
-                        showTime(duration * progress / bar.getMax());
-                    }
-                }
-            });
-            reset();
-        }
-
-        void setSegments(JSONArray segments, double totalDuration) {
-            trackDrawable.setSegments(segments, totalDuration > 0 ? totalDuration : duration);
-        }
-
-        void start() {
-            stop();
-            handler.post(pollClock);
-        }
-
-        void stop() {
-            handler.removeCallbacks(pollClock);
-        }
-
-        void reset() {
-            duration = 0;
-            dragging = false;
-            timeline.setEnabled(false);
-            timeline.setProgress(0);
-            showTime(0);
-            updatePlaying(false);
-        }
-
-        void updateExpanded(boolean expanded) {
-            expand.setImageDrawable(new VectorIcon(player.activity,
-                expanded ? VectorIcon.Kind.FULLSCREEN_EXIT : VectorIcon.Kind.FULLSCREEN,
-                22, Theme.TEXT));
-            expand.setContentDescription(player.text(expanded ? "Exit fullscreen" : "Fullscreen"));
-        }
-
-        void updateNativeState(double current, double total, boolean playing) {
-            boolean durChanged = Math.abs(duration - total) > 0.5;
-            duration = total;
-            if (durChanged && player.segments != null) {
-                trackDrawable.setSegments(player.segments, total);
-                if (player.overlaySeek != null && player.overlaySeek.getProgressDrawable() instanceof SponsorTrackDrawable) {
-                    ((SponsorTrackDrawable) player.overlaySeek.getProgressDrawable()).setSegments(player.segments, total);
-                }
-            }
-            if (total > 0) {
-                timeline.setEnabled(true);
-                if (!dragging) {
-                    timeline.setProgress((int) Math.round(1000 * Math.min(1, Math.max(0, current / total))));
-                    showTime(current);
-                }
-            }
-            updatePlaying(playing);
-        }
-
-        private void poll() {
-            if (active != player || !player.dialog.isShowing()) {
-                return;
-            }
-            if (!player.usingNative) {
-                String id = player.track().id;
-                player.web.evaluateJavascript("window.streamTubeState && window.streamTubeState()", value -> {
-                    if (active == player && !player.usingNative && player.track().id.equals(id)) {
-                        readState(value);
-                    }
-                });
-            }
-            handler.postDelayed(pollClock, 500);
-        }
-
-        private void readState(String value) {
-            if (value == null || !value.startsWith("[")) {
-                return;
-            }
-            try {
-                JSONArray state = new JSONArray(value);
-                duration = state.optDouble(1, 0);
-                if (!Double.isFinite(duration) || duration <= 0) {
-                    return;
-                }
-                timeline.setEnabled(true);
-                if (!dragging) {
-                    double current = state.optDouble(0, 0);
-                    timeline.setProgress((int) Math.round(1000 * Math.min(1, Math.max(0, current / duration))));
-                    showTime(current);
-                }
-                int playback = state.optInt(2);
-                updatePlaying(playback == 1 || playback == 3);
-            } catch (JSONException invalid) {
-                // Frame still loading.
-            }
-        }
-
-        private void updatePlaying(boolean playing) {
-            play.setImageDrawable(new VectorIcon(player.activity,
-                playing ? VectorIcon.Kind.PAUSE : VectorIcon.Kind.PLAY,
-                22, Theme.TEXT));
-            play.setContentDescription(player.text(playing ? "Pause" : "Play"));
-        }
-
-        private void showTime(double current) {
-            time.setText(formatTime((long) current) + " / " + formatTime((long) duration));
-        }
     }
 
     private static SponsorTrackDrawable styleSeekBar(Activity activity, SeekBar bar) {
@@ -1922,12 +1797,28 @@ public final class VideoPlayer {
     }
 
     private static ImageButton iconAction(Activity activity, VectorIcon.Kind kind, String contentDesc, int tint) {
+        return iconAction(activity, kind, contentDesc, tint, 22);
+    }
+
+    private static ImageButton iconAction(Activity activity, VectorIcon.Kind kind, String contentDesc, int tint, int iconDp) {
         ImageButton btn = new ImageButton(activity);
-        btn.setImageDrawable(new VectorIcon(activity, kind, 22, tint));
+        btn.setImageDrawable(new VectorIcon(activity, kind, iconDp, tint));
         btn.setScaleType(ImageView.ScaleType.CENTER);
         btn.setBackgroundColor(Color.TRANSPARENT);
         btn.setContentDescription(contentDesc);
         return btn;
+    }
+
+    // Tombol teks kualitas/kecepatan di overlay: 13sp bold putih, tap = BottomSheet
+    private static TextView overlayInfo(Activity activity, String initial) {
+        TextView view = new TextView(activity);
+        view.setText(initial);
+        view.setTextSize(13);
+        view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        view.setTextColor(Theme.TEXT);
+        view.setGravity(Gravity.CENTER);
+        view.setContentDescription(initial);
+        return view;
     }
 
     private static Button pillAction(Activity activity, String title) {
