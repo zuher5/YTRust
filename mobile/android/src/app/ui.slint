@@ -2,6 +2,7 @@ import { LineEdit, ListView, ScrollView, Palette } from "std-widgets.slint";
 import { Theme } from "./theme.slint";
 import { Glyph, Symbol } from "./components/Icons.slint";
 import { Tab, TabBar } from "./components/Tab.slint";
+import { Spinner } from "./components/Spinner.slint";
 
 export { Theme }
 
@@ -432,29 +433,37 @@ component LanguageItem inherits Rectangle {
     touch := TouchArea { clicked => { root.pressed(); } }
 }
 
-component SkeletonCard inherits Rectangle {
-    property <length> frame-height: min(self.width * 9 / 16, 255px);
-    height: frame-height + 86px;
+// Skeleton bentuk StreamItem: kotak card di posisi thumbnail + 2 batang teks,
+// shimmer 1200ms memakai animation-tick (UI_SPEC Layar 1, loading awal).
+component SkeletonItem inherits Rectangle {
+    height: 96px;
+    property <float> shimmer: 0.55 + 0.45 * abs(sin(360deg * animation-tick() / 1200ms));
 
-    VerticalLayout {
-        spacing: 8px;
-        padding-bottom: 14px;
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 6px;
         Rectangle {
-            height: root.frame-height;
-            border-radius: Theme.radius;
+            width: 124px;
+            height: 70px;
             background: Theme.card;
+            opacity: root.shimmer;
         }
-        Rectangle {
-            height: 16px;
-            width: parent.width * 0.85;
-            border-radius: Theme.radius;
-            background: Theme.card;
-        }
-        Rectangle {
-            height: 13px;
-            width: parent.width * 0.55;
-            border-radius: Theme.radius;
-            background: Theme.card;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 8px;
+            Rectangle {
+                height: 14px;
+                width: (root.width - 160px) * 0.9;
+                background: Theme.card;
+                opacity: root.shimmer;
+            }
+            Rectangle {
+                height: 12px;
+                width: (root.width - 160px) * 0.55;
+                background: Theme.card;
+                opacity: root.shimmer;
+            }
         }
     }
 }
@@ -1027,14 +1036,11 @@ export component YTRustWindow inherits Window {
             }
         }
 
-        // Skeleton loading placeholders (S1)
+        // Skeleton loading: 6 SkeletonItem bentuk StreamItem (UI_SPEC Layar 1)
         if root.screen != Screen.settings && root.screen != Screen.language && root.busy && root.videos.length == 0
-            && (!root.showing-channels || root.channels.length == 0): skeleton-list := ListView {
+            && (!root.showing-channels || root.channels.length == 0): ListView {
             vertical-stretch: 1;
-            for _i in [0, 1, 2]: SkeletonCard {
-                width: min(skeleton-list.visible-width, 560px);
-                x: max(0px, (skeleton-list.visible-width - self.width) / 2);
-            }
+            for _i in [0, 1, 2, 3, 4, 5]: SkeletonItem { }
         }
 
         // Empty / Error state
@@ -1050,10 +1056,13 @@ export component YTRustWindow inherits Window {
                 font-size: Theme.f-title;
                 wrap: word-wrap;
             }
-            if root.failed: PrimaryButton {
-                width: 136px;
-                label: UiText.tr("Retry");
-                pressed => { root.reload(); }
+            if root.failed: HorizontalLayout {
+                alignment: center;
+                IconButton {
+                    glyph: Glyph.refresh;
+                    description: UiText.tr("Refresh");
+                    pressed => { root.reload(); }
+                }
             }
             Rectangle { vertical-stretch: 1; }
         }
@@ -1064,26 +1073,42 @@ export component YTRustWindow inherits Window {
 
         // Main video feed
         if root.screen != Screen.settings && root.screen != Screen.shorts && root.screen != Screen.language
-            && !root.showing-channels && root.videos.length > 0: list := ListView {
+            && !root.showing-channels && root.videos.length > 0: Rectangle {
             vertical-stretch: 1;
-            mouse-drag-pan-enabled: true;
-            scrolled => {
-                if root.has-more && !root.loading-more && !root.load-more-failed
-                    && list.viewport-height + list.viewport-y < list.visible-height * 1.7 {
-                    root.load-more();
+            list := ListView {
+                width: 100%;
+                height: 100%;
+                mouse-drag-pan-enabled: true;
+                scrolled => {
+                    if root.has-more && !root.loading-more && !root.load-more-failed
+                        && list.viewport-height + list.viewport-y < list.visible-height * 1.7 {
+                        root.load-more();
+                    }
+                }
+                for video in root.videos: StreamItem {
+                    video: video;
+                    watch => { root.watch(video.id); }
                 }
             }
-            for video in root.videos: StreamItem {
-                video: video;
-                watch => { root.watch(video.id); }
+            // Indikator load-more: baris 48dp spinner 24dp accent di dasar list
+            // (ListView Slint hanya menerima satu `for`, jadi overlay di area list)
+            if root.has-more && root.loading-more: Rectangle {
+                height: 48px;
+                y: parent.height - self.height;
+                HorizontalLayout { alignment: center; Spinner { } }
             }
-        }
-
-        if root.has-more && (root.loading-more || root.load-more-failed) && root.screen != Screen.shorts: SecondaryButton {
-            label: root.loading-more ? UiText.tr("Loading more videos…")
-                : UiText.tr("Retry loading more");
-            active: !root.loading-more;
-            pressed => { root.load-more(); }
+            if root.has-more && root.load-more-failed: Rectangle {
+                height: 48px;
+                y: parent.height - self.height;
+                HorizontalLayout {
+                    alignment: center;
+                    IconButton {
+                        glyph: Glyph.refresh;
+                        description: UiText.tr("Retry loading more");
+                        pressed => { root.load-more(); }
+                    }
+                }
+            }
         }
 
         // Persistent Mini-Player Bar (when minimized from Dialog)
