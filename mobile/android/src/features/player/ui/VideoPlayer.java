@@ -328,9 +328,9 @@ public final class VideoPlayer {
         final int defaultVideoHeight;
         final int maxCompactHeight;
         final Handler uiHandler = new Handler(Looper.getMainLooper());
-        final Runnable hideSkipBadge = () -> skipBadge.setVisibility(View.GONE);
-        final Runnable hideSeekPulse = () -> seekPulse.setVisibility(View.GONE);
-        final Runnable hideOverlayTask = () -> setOverlayVisible(false);
+        final Runnable hideSkipBadge;
+        final Runnable hideSeekPulse;
+        final Runnable hideOverlayTask;
 
         int index;
         boolean more;
@@ -566,6 +566,10 @@ public final class VideoPlayer {
             badgeParams.topMargin = Theme.dp(activity, 8);
             badgeParams.rightMargin = Theme.dp(activity, 8);
             stage.addView(skipBadge, badgeParams);
+
+            hideSkipBadge = () -> skipBadge.setVisibility(View.GONE);
+            hideSeekPulse = () -> seekPulse.setVisibility(View.GONE);
+            hideOverlayTask = () -> setOverlayVisible(false);
 
             attachStageGestures();
 
@@ -1828,18 +1832,19 @@ public final class VideoPlayer {
         private boolean swiping;
         private boolean multiTouch;
         private boolean holding;
-        private final Runnable triggerHold = () -> {
-            if (!swiping && !multiTouch) {
-                holding = true;
-                hold.onHold(true);
-            }
-        };
+        private final Runnable triggerHold;
 
         ShortsGesture(Activity activity, Move move, Hold hold) {
             super(activity);
             this.move = move;
             this.hold = hold;
             threshold = Theme.dp(activity, 42);
+            triggerHold = () -> {
+                if (!swiping && !multiTouch) {
+                    holding = true;
+                    hold.onHold(true);
+                }
+            };
         }
 
         @Override public boolean dispatchTouchEvent(MotionEvent event) {
