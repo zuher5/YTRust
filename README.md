@@ -36,8 +36,8 @@ YTRust only changes what you see; the engine is still Stream Tube's:
 - Only Windows is built here: a portable ZIP and an Inno Setup installer, from
   GitHub Actions. Linux and macOS builds stay with upstream.
 
-Versions follow upstream with a `+1` patch and a suffix, for example `1.0.3-ytrust`
-for a fork built on Stream Tube 1.0.2.
+Versions follow upstream with a `+1` patch and a suffix, for example `1.0.4-ytrust`
+for a fork built on Stream Tube 1.0.3.
 
 ## Why
 
