@@ -4,8 +4,8 @@ platforms = ["android"]
 [app]
 name = "YTRust"
 identifier = "io.github.zuher5.ytrust"
-version = "1.0.4"
-display_version = "1.0.4-ytrust"
+version = "1.0.5"
+display_version = "1.0.5-ytrust"
 
 [app.window]
 orientation = "automatic"

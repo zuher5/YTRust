@@ -1,4 +1,4 @@
-//! In-app updates from the project's GitHub releases (pre-releases included).
+//! In-app updates from this fork's GitHub releases (pre-releases included).
 use crate::api::http;
 use crate::i18n::tf;
 use crate::store;
@@ -8,12 +8,12 @@ use anyhow::{Context as _, Result, anyhow};
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-const REPO: &str = "Avaneesh-Inamdar/Stream-Tube-Desktop";
-/// Where release files may come from. The project is moving to the StreamTubeProject
-/// organization; once it has, GitHub serves the files from there, so versions from
-/// before the move have to accept both places to keep updating.
-const RELEASE_REPOS: [&str; 2] = [REPO, "StreamTubeProject/Stream-Tube-Desktop"];
-pub const RELEASES_PAGE: &str = "https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases";
+const REPO: &str = "zuher5/YTRust";
+/// Where release files may come from. Only this fork: an upstream Stream Tube release
+/// would install its own binary over YTRust and drop the fork's branding and UI work,
+/// so its files are refused even if GitHub ever lists them for this repo.
+const RELEASE_REPOS: [&str; 1] = [REPO];
+pub const RELEASES_PAGE: &str = "https://github.com/zuher5/YTRust/releases";
 
 #[derive(Clone, Debug)]
 pub struct Release {
@@ -353,6 +353,12 @@ mod tests {
         assert!(is_newer("v0.2.0-alpha", "0.1.0"));
         assert!(!is_newer("v0.1.0-alpha", "0.1.0-alpha"));
         assert!(!is_newer("v0.1.0-alpha", "0.1.0"));
+        // the fork's own tags: v<upstream patch + 1>-ytrust
+        assert!(is_newer("v1.0.5-ytrust", "1.0.4-ytrust"));
+        assert!(!is_newer("v1.0.4-ytrust", "1.0.4-ytrust"));
+        assert!(!is_newer("v1.0.3-ytrust", "1.0.4-ytrust"));
+        // an upstream release never outranks the fork build it is based on
+        assert!(!is_newer("v1.0.3", "1.0.4-ytrust"));
     }
 
     #[test]
@@ -361,15 +367,17 @@ mod tests {
         let asset = |name: &str, url: &str| {
             serde_json::json!({ "name": name, "browser_download_url": url, "size": 5, "digest": format!("sha256:{}", "AB".repeat(32)) })
         };
-        let good = format!("StreamTube-1.0.0-{ext}");
-        let ok = pick_asset(&[asset(&good, &format!("https://github.com/{}/releases/download/v1.0.0/{good}", super::REPO))]).unwrap();
+        let good = format!("YTRust-1.0.4-{ext}");
+        let ok = pick_asset(&[asset(&good, &format!("https://github.com/{}/releases/download/v1.0.4-ytrust/{good}", super::REPO))]).unwrap();
         assert_eq!(ok.sha256.as_deref(), Some("ab".repeat(32).as_str()));
         // another repository, or a name that is a path
         assert!(pick_asset(&[asset(&good, &format!("https://github.com/someone/else/releases/download/v1.0.0/{good}"))]).is_none());
         assert!(pick_asset(&[asset(&format!("..\\{good}"), &format!("https://github.com/{}/releases/download/v1.0.0/x", super::REPO))]).is_none());
-        // the organization the project is moving to, but not names that only start the same
-        assert!(pick_asset(&[asset(&good, &format!("https://github.com/StreamTubeProject/Stream-Tube-Desktop/releases/download/v1.0.0/{good}"))]).is_some());
-        assert!(pick_asset(&[asset(&good, &format!("https://github.com/StreamTubeProject/Stream-Tube-Desktop-fork/releases/download/v1.0.0/{good}"))]).is_none());
-        assert!(pick_asset(&[asset(&good, &format!("https://github.com/StreamTubeProjectX/Stream-Tube-Desktop/releases/download/v1.0.0/{good}"))]).is_none());
+        // upstream Stream Tube releases are never installed over the fork
+        for upstream in ["Avaneesh-Inamdar/Stream-Tube-Desktop", "StreamTubeProject/Stream-Tube-Desktop"] {
+            assert!(pick_asset(&[asset(&good, &format!("https://github.com/{upstream}/releases/download/v1.0.0/{good}"))]).is_none());
+        }
+        // names that only start the same as the fork's repo
+        assert!(pick_asset(&[asset(&good, &format!("https://github.com/zuher5/YTRust-fork/releases/download/v1.0.0/{good}"))]).is_none());
     }
 }

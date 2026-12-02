@@ -1,6 +1,6 @@
 [package]
 name = "ytrust-android"
-version = "1.0.4-ytrust"
+version = "1.0.5-ytrust"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"

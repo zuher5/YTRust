@@ -63,3 +63,21 @@ Workflow `release.yml` menolak jalan kalau tag tidak sama dengan `v` + versi di
 - `vendor/gpui-pre-wgpu` menambah ukuran repo; itu disengaja upstream.
 - Artifact build mobile (`mobile/android/target`, 3.1G) dihapus dari sandbox
   setelah merge; CI membangunnya ulang dari nol.
+
+## Updater mengarah ke repo fork (1.0.5-ytrust)
+
+`src/updater.rs` sebelumnya membaca `api.github.com/repos/Avaneesh-Inamdar/Stream-Tube-Desktop/releases`,
+jadi popup update di build fork menawarkan rilis upstream — dan memasangnya akan
+menimpa YTRust. Sekarang:
+
+- `REPO` = `zuher5/YTRust`, `RELEASE_REPOS` hanya repo itu; aset dari upstream
+  ditolak walaupun GitHub sempat mencantumkannya (`pick_asset`), ada tesnya.
+- `RELEASES_PAGE` = `https://github.com/zuher5/YTRust/releases` (tombol "release page").
+- Pemeriksaan versi: tag `v1.0.5-ytrust` > `1.0.5-ytrust`? tidak; `v1.0.4-ytrust`
+  lebih lama; rilis upstream `v1.0.3` juga lebih lama, jadi tidak ada tawaran
+  turun versi.
+- Instal otomatis hanya Windows, dan hanya setelah SHA-256 unduhan sama dengan
+  `digest` yang dilaporkan GitHub (aset rilis sudah punya digest).
+
+Build 1.0.4 dan sebelumnya masih menunjuk upstream, jadi perlu pasang 1.0.5
+sekali secara manual; setelah itu popup update datang dari repo fork.

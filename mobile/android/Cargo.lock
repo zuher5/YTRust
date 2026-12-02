@@ -5584,7 +5584,7 @@ dependencies = [
 
 [[package]]
 name = "ytrust-android"
-version = "1.0.4-ytrust"
+version = "1.0.5-ytrust"
 dependencies = [
  "android-build",
  "image",
@@ -5603,7 +5603,7 @@ dependencies = [
 
 [[package]]
 name = "ytrust-mobile-core"
-version = "1.0.4-ytrust"
+version = "1.0.5-ytrust"
 dependencies = [
  "image",
  "serde",
