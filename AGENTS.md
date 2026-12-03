@@ -4,47 +4,105 @@ Fork dari [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop)
 (Rust + GPUI). Fokus fork: branding YTRust, UI bergaya NewPipe, dan updater yang
 membaca repo ini. Desktop ada di `src/`, `installer/`, `packaging/`.
 
-## Keadaan repo (penting)
+## Build hanya di GitHub — jangan build di mesin ini
 
-- **`mobile/android/` sengaja dibiarkan sama persis dengan upstream.** Fork tidak
-  lagi mengembangkan app Android; APK tidak dibangun dan tidak dirilis. Jangan
-  menambahkan fitur, tema, atau perbaikan Slint/Java di sana tanpa diminta —
-  merge upstream berikutnya harus bersih di direktori itu.
-- Kerja Android lama milik fork disimpan di branch `archive/android-1.0.5`
-  (spec UI-nya masih ada di `docs/design/`). Kalau perlu dilanjutkan:
-  `git checkout archive/android-1.0.5 -- mobile/`.
-- Rilis hanya untuk Windows (ZIP portable + installer Inno) lewat
-  `.github/workflows/release.yml`; tidak ada job Linux/macOS/Android.
+Sandbox ini 4 vCPU / 7,8 GB RAM / `/data` 20 GB. Satu `cargo check` +
+`cargo test` desktop saja menghasilkan `target/` **9,4 GB** dan pemakaian RAM
+penuh; build `--release` lebih berat dan bisa OOM. Karena itu:
+
+**Dilarang menjalankan di mesin ini:**
+
+```
+cargo build | cargo check | cargo test | cargo clippy | cargo fmt | cargo run
+```
+
+Kompilasi, tes, `clippy`, packaging, dan signing semuanya dikerjakan runner
+GitHub (`windows-latest`), lalu hasilnya dibaca dari sini. Kalau disk perlu
+dibersihkan lagi: `rm -rf target ~/.cargo/registry ~/.cargo/git`.
+
+## Perintah build/verifikasi (remote)
+
+Semua perintah memakai `-R zuher5/YTRust` supaya tidak salah repo (di checkout ini
+ada remote `upstream` juga).
+
+```bash
+# 1. cek kompilasi sebuah branch tanpa menyentuh main
+git push origin HEAD:ci/check
+gh workflow run windows.yml --ref ci/check -R zuher5/YTRust
+gh run watch $(gh run list -w windows.yml -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
+
+# 2. lihat hasil / log gagal
+gh run list --limit 5 -R zuher5/YTRust
+gh run view <run-id> -R zuher5/YTRust
+gh run view <run-id> -R zuher5/YTRust --log-failed
+
+# 3. unduh artefak build Windows (ZIP + setup.exe, hanya kalau package=true)
+gh workflow run windows.yml --ref ci/check -f package=true -R zuher5/YTRust
+gh run download <run-id> -n windows-x64 -D ~/dist -R zuher5/YTRust
+
+# 4. batalkan run yang tidak perlu
+gh run cancel <run-id> -R zuher5/YTRust
+```
+
+`windows.yml` berisi `cargo build --release --locked` + `cargo test --release --locked`.
+Push ke `main` memicunya otomatis, tetapi hanya kalau yang berubah salah satu dari:
+`src/**`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `assets/**`, atau workflow itu
+sendiri. Perubahan `docs/**` atau `AGENTS.md` tidak memicu apa pun — pakai
+`workflow_dispatch` di atas kalau tetap ingin bukti kompilasi.
+
+`tools/ci-build.sh` membungkus langkah 1–3 (push `ci/check`, dispatch, tunggu,
+unduh artefak) supaya tidak salah urutan.
+
+## Rilis
+
+Rilis hanya untuk Windows: ZIP portable + installer Inno, dibuat
+`.github/workflows/release.yml` (jobs: `check`, `windows`, `publish`). Tidak ada
+job Linux/macOS/Android dan tidak ada APK.
+
+```bash
+# 1. naikkan versi di Cargo.toml dan installer/streamtube.iss (bagian numerik)
+# 2. commit, lalu tag harus sama dengan "v" + versi Cargo.toml
+git tag -a v1.0.7-ytrust -m "YTRust 1.0.7-ytrust"
+git push origin main && git push origin v1.0.7-ytrust
+# 3. pantau, lalu publikasikan draft (urutan ini penting)
+gh run watch $(gh run list -w release.yml -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
+gh release edit v1.0.7-ytrust -R zuher5/YTRust --draft=false
+gh release edit v1.0.7-ytrust -R zuher5/YTRust --prerelease=false
+gh release edit v1.0.7-ytrust -R zuher5/YTRust --latest
+```
+
+`--latest` **menolak** rilis yang masih draft/prerelease (HTTP 422), jadi dua
+perintah sebelumnya harus jalan dulu. Workflow `check` gagal kalau tag tidak sama
+dengan `v` + versi di `Cargo.toml`. Langkah `Attest build provenance` sesekali
+gagal karena timeout `rekor.sigstore.dev` — itu gangguan sementara, ulangi dengan
+`gh run rerun <run-id> --failed -R zuher5/YTRust`.
+
+## Keadaan repo
+
+- **`mobile/android/` sengaja identik dengan upstream.** Fork tidak lagi
+  mengembangkan app Android; jangan menambah fitur/tema/perbaikan Slint/Java di
+  sana. Kerja Android lama ada di branch `archive/android-1.0.5`
+  (`docs/fork-mobile.md`).
+- `mobile/` adalah workspace terpisah, jadi build desktop tidak terpengaruh.
 
 ## Aturan fork
 
 1. **Versi** `<patch upstream + 1>-ytrust` di `Cargo.toml` + `installer/streamtube.iss`
-   (bagian numerik saja untuk Inno). Rilis: tag `v<versi>`, misal `v1.0.6-ytrust`.
-   Workflow menolak jalan kalau tag tidak sama dengan `v` + versi di `Cargo.toml`.
+   (Inno hanya menerima bagian numerik).
 2. **Updater hanya membaca `zuher5/YTRust`** (`src/updater.rs`: `REPO`,
    `RELEASE_REPOS`, `RELEASES_PAGE`). Jangan pernah menerima aset dari repo
-   upstream: Stream Tube akan menimpa build fork. Ada tesnya.
+   upstream — Stream Tube akan menimpa build fork. Ada tesnya.
 3. **Branding**: judul jendela/tray/About = YTRust; string i18n tetap "Stream Tube"
    supaya kunci terjemahan di `src/i18n/locales/*.json` tidak pecah.
-4. **Merge upstream** dengan `git merge upstream/main`, bukan rebase. Konflik yang
-   rutin muncul hanya `Cargo.toml`, `Cargo.lock`, `README.md`; pertahankan versi
-   fork dan README fork.
+4. **Merge upstream** dengan `git merge upstream/main`, bukan rebase. Konflik rutin
+   hanya `Cargo.toml`, `Cargo.lock`, `README.md`: pertahankan versi fork dan
+   README fork, lalu validasi lock dengan `cargo metadata` (perintah ini tidak
+   mengompilasi apa pun dan aman dijalankan lokal).
 5. Commit message: `tipe(scope): ringkasan` (contoh `feat(updater): ...`).
-
-## Build dan verifikasi
-
-```bash
-cargo check                     # desktop
-cargo test --bin streamtube     # unit test (updater, downloads, store, ...)
-cargo fmt --all && cargo clippy --all-targets -- -D warnings
-```
-
-Linux butuh `libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev` untuk menautkan
-test; build Windows/rilis dilakukan di CI, bukan lokal.
 
 ## Dokumen
 
 - `docs/fork-mobile.md` — kenapa mobile kembali ke upstream dan cara membaliknya
 - `docs/fork-update-1.0.4.md` — catatan merge upstream 1.0.3 + updater fork
-- `docs/fork-build-windows-zip.md` — cara build ZIP/installer Windows
+- `docs/fork-build-windows-zip.md` — isi ZIP/installer Windows
 - `docs/fork-ytrust.md` — ringkasan rebrand
