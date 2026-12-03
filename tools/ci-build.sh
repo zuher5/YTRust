@@ -36,12 +36,15 @@ echo "==> pushing $(git rev-parse --short HEAD) to $BRANCH"
 git push --force origin "HEAD:refs/heads/$BRANCH"
 
 echo "==> dispatching $WORKFLOW (package=$PACKAGE)"
+# runs queued before this point belong to earlier dispatches, not to us
+START=$(date -u +%s)
 gh workflow run "$WORKFLOW" --ref "$BRANCH" -R "$REPO" -f package="$PACKAGE"
 
-# the run that was just queued is the newest one for this workflow
-for _ in $(seq 1 20); do
-  RUN=$(gh run list -w "$WORKFLOW" -b "$BRANCH" -L 1 --json databaseId -q '.[0].databaseId' -R "$REPO" 2>/dev/null || true)
-  [ -n "${RUN:-}" ] && break
+for _ in $(seq 1 40); do
+  RUN=$(gh run list -w "$WORKFLOW" -b "$BRANCH" -L 20 --json databaseId,createdAt -R "$REPO" \
+    --jq "[.[] | select((.createdAt|fromdateiso8601) >= $START)] | sort_by(.createdAt) | last | .databaseId" 2>/dev/null || true)
+  [ -n "${RUN:-}" ] && [ "$RUN" != null ] && break
+  RUN=""
   sleep 3
 done
 [ -n "${RUN:-}" ] || { echo "the run never appeared; check github.com/$REPO/actions" >&2; exit 1; }

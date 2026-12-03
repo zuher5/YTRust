@@ -1,0 +1,64 @@
+name: Actions self-test
+
+# Verifies the pinned GitHub Actions versions (upload/download/attest) work
+# together, without cutting a release. Run it after bumping an action:
+#
+#   gh workflow run ci-actions.yml -R zuher5/YTRust
+#   gh run watch $(gh run list -w "Actions self-test" -L 1 \
+#     --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
+#
+# No Rust toolchain, no compile, no target/ — well under a minute.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Make a payload
+        run: |
+          mkdir -p payload
+          echo "ytrust actions self-test $(date -u +%Y-%m-%dT%H:%M:%SZ)" > payload/payload.txt
+          sha256sum payload/payload.txt > payload/payload.sha256
+          ls -l payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: self-test
+          path: payload
+          if-no-files-found: error
+
+  download:
+    needs: upload
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: payload
+          merge-multiple: true
+      - name: Check round trip
+        run: |
+          ls -l payload
+          sha256sum --check payload/payload.sha256
+          echo "round trip ok"
+
+  attest:
+    needs: upload
+    runs-on: ubuntu-latest
+    # the same action the release workflow uses; Sigstore needs the OIDC token
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: self-test
+          path: payload
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: "payload/*"
