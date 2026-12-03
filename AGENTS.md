@@ -53,6 +53,30 @@ sendiri. Perubahan `docs/**` atau `AGENTS.md` tidak memicu apa pun — pakai
 `tools/ci-build.sh` membungkus langkah 1–3 (push `ci/check`, dispatch, tunggu,
 unduh artefak) supaya tidak salah urutan.
 
+Setelah bump versi action (`actions/checkout`, `upload-artifact`,
+`download-artifact`, `attest-build-provenance`), verifikasi tanpa memotong rilis:
+
+```bash
+gh workflow run ci-actions.yml -R zuher5/YTRust
+gh run watch $(gh run list -w "Actions self-test" -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
+```
+
+Workflow itu hanya membuat file kecil, mengunggah/mengunduh artefak, dan menandatanganinya
+— di bawah satu menit, tanpa toolchain dan tanpa `target/`.
+
+Semua action yang dipakai:
+
+| Action | Versi | Catatan |
+| --- | --- | --- |
+| `actions/checkout` | `v7` | butuh runner ≥ 2.327.1 (GitHub-hosted aman) |
+| `actions/upload-artifact` | `v7` | nama artefak wajib unik per job |
+| `actions/download-artifact` | `v8` | unduh *by name* + `merge-multiple`, bukan *by ID* |
+| `actions/attest-build-provenance` | `v4` | butuh `id-token: write` + `attestations: write` |
+| `Swatinem/rust-cache` | `v2` | |
+
+Jangan kembali ke `@v4` untuk checkout/upload/download: itu runtime Node 20 yang
+sudah dihapus dari runner (23 Sep 2026) dan memunculkan annotation deprecation.
+
 ## Rilis
 
 Rilis hanya untuk Windows: ZIP portable + installer Inno, dibuat
