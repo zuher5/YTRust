@@ -7,15 +7,15 @@ def ferryGenerated = file(providers.gradleProperty('ferryGenerated').get())
 def slintJava = file(providers.gradleProperty('slintJava').get())
 
 android {
-    namespace 'io.github.zuher5.ytrust'
+    namespace 'io.github.shiroksh.streamtube'
     compileSdk 36
 
     defaultConfig {
-        applicationId 'io.github.zuher5.ytrust'
+        applicationId 'io.github.shiroksh.streamtube'
         minSdk 26
         targetSdk 36
-        versionCode providers.gradleProperty('ytrustVersionCode').get().toInteger()
-        versionName providers.gradleProperty('ytrustVersion').get()
+        versionCode providers.gradleProperty('streamTubeVersionCode').get().toInteger()
+        versionName providers.gradleProperty('streamTubeVersion').get()
     }
 
     sourceSets {
@@ -40,16 +40,11 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = false
-            keepDebugSymbols += ['**/libytrust_android.so']
+            keepDebugSymbols += ['**/libstream_tube_android.so']
         }
     }
 }
 
 dependencies {
     implementation 'com.google.android.gms:play-services-auth:22.0.0'
-    implementation 'androidx.media3:media3-exoplayer:1.5.1'
-    implementation 'androidx.media3:media3-exoplayer-hls:1.5.1'
-    implementation 'androidx.media3:media3-ui:1.5.1'
-    implementation 'androidx.media3:media3-session:1.5.1'
-    implementation 'androidx.media3:media3-common:1.5.1'
 }

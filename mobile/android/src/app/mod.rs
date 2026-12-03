@@ -3,13 +3,12 @@ use crate::{
     features::{
         account,
         library::Library,
-        player::{self, PlayerPrefs},
+        player,
         services::{self, Extras},
         youtube::{self, Category, Client, Cursor, Interests, Page},
     },
     shared::i18n::{self, Language},
 };
-use ytrust_mobile_core::auth::{self, PollResult};
 use slint::{ComponentHandle, Model, SharedPixelBuffer, VecModel};
 use std::{
     cell::RefCell,
@@ -39,9 +38,6 @@ struct AppState {
     playback: Option<Playback>,
     account_request: i32,
     account_channels: Vec<Channel>,
-    device_auth_generation: Arc<AtomicU64>,
-    notice_timer: slint::Timer,
-    _deep_link_sub: Option<rustferry::app_events::Subscription>,
 }
 
 struct Playback {
@@ -84,7 +80,7 @@ impl From<Page> for FeedPage {
 }
 
 pub fn run() -> Result<(), slint::PlatformError> {
-    let window = YTRustWindow::new()?;
+    let window = StreamTube::new()?;
     let device_language = sys_locale::get_locale()
         .as_deref()
         .map_or(Language::English, Language::from_locale);
@@ -107,20 +103,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
         ))
         .into(),
     );
-    window.set_app_version(env!("CARGO_PKG_VERSION").into());
-    window
-        .global::<Theme>()
-        .set_font_scale(crate::shared::font_scale());
     select_language(&window, library.language, device_language);
     window.set_thumbnails(library.thumbnails);
-    window.set_audio_only(library.audio_only);
-    window.set_captions_enabled(library.captions_enabled);
     apply_extras(&window, library.extras);
     window.set_account_available(account::available());
     let reconnect = library.connected_account;
-    let stored_device_auth = library.device_auth.clone();
     window.set_videos(Rc::new(VecModel::<VideoRow>::default()).into());
-    sync_recent_searches(&window, &library.recent_searches);
     if !storage_writable {
         window.set_notice("Local library is unavailable".into());
     }
@@ -139,26 +127,20 @@ pub fn run() -> Result<(), slint::PlatformError> {
         playback: None,
         account_request: 0,
         account_channels: Vec::new(),
-        device_auth_generation: Arc::new(AtomicU64::new(0)),
-        notice_timer: slint::Timer::default(),
-        _deep_link_sub: None,
     }));
     bind_navigation(&window, &state);
     bind_videos(&window, &state);
     bind_player(&window, &state);
     bind_settings(&window, &state);
     bind_account(&window, &state);
-    bind_deep_links(&window, &state);
     reload(&window, &state);
-    if let Some(auth_state) = stored_device_auth {
-        restore_device_auth(&window, &state, auth_state);
-    } else if reconnect && window.get_account_available() {
+    if reconnect && window.get_account_available() {
         authorize(&window, &state, false, false);
     }
     window.run()
 }
 
-fn bind_navigation(window: &YTRustWindow, state: &State) {
+fn bind_navigation(window: &StreamTube, state: &State) {
     let (target, app) = (window.as_weak(), state.clone());
     window.on_navigate(move |screen| {
         if let Some(ui) = target.upgrade() {
@@ -225,26 +207,14 @@ fn bind_navigation(window: &YTRustWindow, state: &State) {
             return;
         }
         if input.contains("://") || input.starts_with("www.") {
-            show_notice(&ui, &app, "Enter a YouTube video link");
+            ui.set_notice("Enter a YouTube video link".into());
             return;
         }
         ui.set_notice("".into());
         let query: String = input.chars().take(200).collect();
         app.borrow_mut().query = query.clone();
         edit_library(&ui, &app, |library| library.searched(query));
-        sync_recent_searches(&ui, &app.borrow().library.recent_searches);
         reload(&ui, &app);
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_remove_recent_search(move |query| {
-        let Some(ui) = target.upgrade() else { return };
-        edit_library(&ui, &app, |library| {
-            library
-                .recent_searches
-                .retain(|saved| saved != query.as_str());
-        });
-        sync_recent_searches(&ui, &app.borrow().library.recent_searches);
     });
 
     let (target, app) = (window.as_weak(), state.clone());
@@ -268,7 +238,7 @@ fn bind_navigation(window: &YTRustWindow, state: &State) {
     });
 }
 
-fn bind_videos(window: &YTRustWindow, state: &State) {
+fn bind_videos(window: &StreamTube, state: &State) {
     let (target, app) = (window.as_weak(), state.clone());
     window.on_watch(move |id| {
         let Some(ui) = target.upgrade() else { return };
@@ -315,7 +285,7 @@ fn bind_videos(window: &YTRustWindow, state: &State) {
     });
 }
 
-fn bind_player(window: &YTRustWindow, state: &State) {
+fn bind_player(window: &StreamTube, state: &State) {
     let target = window.as_weak();
     player::listen(move |number, kind, id| {
         let _ = target.upgrade_in_event_loop(move |ui| {
@@ -337,8 +307,6 @@ fn bind_player(window: &YTRustWindow, state: &State) {
             };
             if kind == 3 {
                 state.playback = None;
-                drop(state);
-                ui.set_mini_visible(false);
                 return;
             }
             (
@@ -356,58 +324,13 @@ fn bind_player(window: &YTRustWindow, state: &State) {
             }
             return;
         }
-        match kind {
-            5 => {
-                let enabled = id.as_str() == "1";
-                edit_library(&ui, &app, |library| library.audio_only = enabled);
-                ui.set_audio_only(enabled);
-                return;
-            }
-            6 => {
-                if let Ok(q) = id.as_str().parse::<u32>() {
-                    edit_library(&ui, &app, |library| library.preferred_quality = q);
-                }
-                return;
-            }
-            7 => {
-                if let Ok(spd) = id.as_str().parse::<f32>() {
-                    edit_library(&ui, &app, |library| library.playback_speed = spd);
-                }
-                return;
-            }
-            8 => {
-                let enabled = id.as_str() == "1";
-                edit_library(&ui, &app, |library| library.captions_enabled = enabled);
-                ui.set_captions_enabled(enabled);
-                return;
-            }
-            9 => {
-                if let Ok(info) = serde_json::from_str::<serde_json::Value>(&id) {
-                    let title = info.get("title").and_then(|v| v.as_str()).unwrap_or("");
-                    let channel = info.get("channel").and_then(|v| v.as_str()).unwrap_or("");
-                    let playing = info.get("playing").and_then(|v| v.as_bool()).unwrap_or(false);
-                    ui.set_mini_title(title.into());
-                    ui.set_mini_channel(channel.into());
-                    ui.set_mini_playing(playing);
-                    ui.set_mini_visible(true);
-                }
-                return;
-            }
-            10 => {
-                ui.set_mini_playing(id.as_str() == "1");
-                return;
-            }
-            _ => {}
-        }
         let Some(video) = video else { return };
         match kind {
             0 => {
                 edit_library(&ui, &app, |library| library.watched(video));
-                load_video_stream(&ui, number, id.to_string());
                 load_playback_extras(&ui, number, id.to_string(), app.borrow().library.extras);
                 if !shorts {
                     load_video_description(&ui, number, id.to_string());
-                    load_video_comments(&ui, number, id.to_string());
                 }
             }
             1 => {
@@ -452,43 +375,9 @@ fn bind_player(window: &YTRustWindow, state: &State) {
         playback.videos.extend(extra);
         player::append(playback.number, &tracks, ui.get_has_more(), failed);
     });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_restore_player(move || {
-        let Some(ui) = target.upgrade() else { return };
-        if let Some(number) = app.borrow().playback.as_ref().map(|p| p.number) {
-            ui.set_mini_visible(false);
-            player::restore(number);
-        }
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_toggle_mini_play(move || {
-        let Some(_) = target.upgrade() else { return };
-        if let Some(number) = app.borrow().playback.as_ref().map(|p| p.number) {
-            player::toggle_play(number);
-        }
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_close_mini_player(move || {
-        let Some(ui) = target.upgrade() else { return };
-        ui.set_mini_visible(false);
-        if let Some(number) = app.borrow().playback.as_ref().map(|p| p.number) {
-            player::close(number);
-        }
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_dismiss_notice(move || {
-        if let Some(ui) = target.upgrade() {
-            app.borrow().notice_timer.stop();
-            ui.set_notice("".into());
-        }
-    });
 }
 
-fn bind_settings(window: &YTRustWindow, state: &State) {
+fn bind_settings(window: &StreamTube, state: &State) {
     let (target, app) = (window.as_weak(), state.clone());
     window.on_choose_language(move |choice| {
         let Some(ui) = target.upgrade() else { return };
@@ -511,35 +400,16 @@ fn bind_settings(window: &YTRustWindow, state: &State) {
         ui.set_thumbnails(enabled);
     });
 
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_toggle_audio_only(move || {
-        let Some(ui) = target.upgrade() else { return };
-        edit_library(&ui, &app, |library| {
-            library.audio_only = !library.audio_only
-        });
-        let enabled = app.borrow().library.audio_only;
-        ui.set_audio_only(enabled);
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_toggle_captions(move || {
-        let Some(ui) = target.upgrade() else { return };
-        edit_library(&ui, &app, |library| {
-            library.captions_enabled = !library.captions_enabled
-        });
-        let enabled = app.borrow().library.captions_enabled;
-        ui.set_captions_enabled(enabled);
-    });
-
     let target = window.as_weak();
     window.on_open_source(move || {
-        if let Some(ui) = target.upgrade()
-            && rustferry::system::open_url(
-                "https://github.com/zuher5/YTRust/tree/main/mobile/android",
+        if let Some(ui) = target.upgrade() {
+            if rustferry::system::open_url(
+                "https://github.com/ShiroKSH/Stream-Tube-Desktop/tree/android/mobile/android",
             )
             .is_err()
-        {
-            ui.set_notice("Could not open the source".into());
+            {
+                ui.set_notice("Could not open the source".into());
+            }
         }
     });
 
@@ -557,14 +427,14 @@ fn bind_settings(window: &YTRustWindow, state: &State) {
     });
 }
 
-fn apply_extras(ui: &YTRustWindow, settings: Extras) {
+fn apply_extras(ui: &StreamTube, settings: Extras) {
     ui.set_sponsorblock(settings.sponsorblock);
     ui.set_dearrow_titles(settings.dearrow_titles);
     ui.set_dearrow_thumbnails(settings.dearrow_thumbnails);
     ui.set_dislike_count(settings.dislike);
 }
 
-fn bind_account(window: &YTRustWindow, state: &State) {
+fn bind_account(window: &StreamTube, state: &State) {
     let target = window.as_weak();
     account::listen(move |request, status, name, channels| {
         let _ = target.upgrade_in_event_loop(move |ui| {
@@ -581,10 +451,7 @@ fn bind_account(window: &YTRustWindow, state: &State) {
 
     let (target, app) = (window.as_weak(), state.clone());
     window.on_refresh_account(move || {
-        let Some(ui) = target.upgrade() else { return };
-        if let Some(auth_state) = app.borrow().library.device_auth.clone() {
-            restore_device_auth(&ui, &app, auth_state);
-        } else {
+        if let Some(ui) = target.upgrade() {
             authorize(&ui, &app, true, false);
         }
     });
@@ -595,102 +462,17 @@ fn bind_account(window: &YTRustWindow, state: &State) {
         {
             let mut state = app.borrow_mut();
             state.account_request = state.account_request.wrapping_add(1);
-            state.device_auth_generation.fetch_add(1, Ordering::Relaxed);
             state.account_channels.clear();
         }
         account::cancel();
-        edit_library(&ui, &app, |library| {
-            library.connected_account = false;
-            library.device_auth = None;
-        });
+        edit_library(&ui, &app, |library| library.connected_account = false);
         ui.set_account_busy(false);
-        ui.set_device_auth_busy(false);
-        ui.set_device_auth_code("".into());
-        ui.set_device_auth_url("".into());
         ui.set_account_connected(false);
         ui.set_account_name("".into());
         ui.set_account_message("".into());
-        if matches!(ui.get_screen(), Screen::Home | Screen::Following) {
+        if ui.get_screen() == Screen::Following {
             reload(&ui, &app);
         }
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_start_device_auth(move || {
-        let Some(ui) = target.upgrade() else { return };
-        start_device_auth(&ui, &app);
-    });
-
-    let target = window.as_weak();
-    window.on_open_device_auth(move || {
-        if let Some(ui) = target.upgrade() {
-            let url = ui.get_device_auth_url();
-            if !url.is_empty() {
-                let _ = rustferry::system::open_url(&url);
-            }
-        }
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_cancel_device_auth(move || {
-        if let Some(ui) = target.upgrade() {
-            app.borrow().device_auth_generation.fetch_add(1, Ordering::Relaxed);
-            ui.set_device_auth_busy(false);
-            ui.set_device_auth_code("".into());
-            ui.set_device_auth_url("".into());
-        }
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_device_auth_completed(move |generation, stored_json, channels_json| {
-        let Some(ui) = target.upgrade() else { return };
-        if app.borrow().device_auth_generation.load(Ordering::Relaxed) as i32 != generation {
-            return;
-        }
-        let Ok(stored) = serde_json::from_str::<ytrust_mobile_core::entities::StoredAuth>(&stored_json) else {
-            return;
-        };
-        let channels = serde_json::from_str::<Vec<Channel>>(&channels_json).unwrap_or_default();
-        let name = stored
-            .account
-            .as_ref()
-            .map(|a| a.name.clone())
-            .unwrap_or_else(|| "YouTube account".into());
-        app.borrow_mut().account_channels = channels;
-        edit_library(&ui, &app, |library| {
-            library.device_auth = Some(stored);
-        });
-        ui.set_account_busy(false);
-        ui.set_device_auth_busy(false);
-        ui.set_device_auth_code("".into());
-        ui.set_device_auth_url("".into());
-        ui.set_account_connected(true);
-        ui.set_account_name(name.into());
-        ui.set_account_message("".into());
-        if matches!(ui.get_screen(), Screen::Home | Screen::Following) {
-            reload(&ui, &app);
-        }
-    });
-
-    let (target, app) = (window.as_weak(), state.clone());
-    window.on_device_auth_failed(move |generation, clear_saved, message| {
-        let Some(ui) = target.upgrade() else { return };
-        if app.borrow().device_auth_generation.load(Ordering::Relaxed) as i32 != generation {
-            return;
-        }
-        ui.set_account_busy(false);
-        ui.set_device_auth_busy(false);
-        ui.set_device_auth_code("".into());
-        ui.set_device_auth_url("".into());
-        if clear_saved {
-            app.borrow_mut().account_channels.clear();
-            edit_library(&ui, &app, |library| {
-                library.device_auth = None;
-            });
-            ui.set_account_connected(false);
-            ui.set_account_name("".into());
-        }
-        ui.set_account_message(message);
     });
 
     let (target, app) = (window.as_weak(), state.clone());
@@ -744,138 +526,7 @@ fn bind_account(window: &YTRustWindow, state: &State) {
     });
 }
 
-fn bind_deep_links(window: &YTRustWindow, state: &State) {
-    if let Ok(Some(initial)) = rustferry::deep_links::initial() {
-        let url = initial.to_string();
-        if youtube::video_id(&url).is_some() || youtube::playlist_id(&url).is_some() {
-            window.invoke_submit(url.into());
-        }
-    }
-    let target = window.as_weak();
-    let sub = rustferry::deep_links::subscribe(move |link| {
-        let url = link.to_string();
-        if youtube::video_id(&url).is_some() || youtube::playlist_id(&url).is_some() {
-            let _ = target.upgrade_in_event_loop(move |ui| {
-                ui.invoke_submit(url.into());
-            });
-        }
-    });
-    state.borrow_mut()._deep_link_sub = Some(sub);
-}
-
-fn start_device_auth(ui: &YTRustWindow, state: &State) {
-    if ui.get_device_auth_busy() {
-        return;
-    }
-    let auth_gen = state.borrow().device_auth_generation.fetch_add(1, Ordering::Relaxed) + 1;
-    ui.set_device_auth_busy(true);
-    ui.set_account_message("".into());
-    let target = ui.as_weak();
-    let check = state.borrow().device_auth_generation.clone();
-    let _ = std::thread::Builder::new()
-        .name("ytrust-device-auth".into())
-        .spawn(move || {
-            let code = match auth::start_login() {
-                Ok(c) => c,
-                Err(err) => {
-                    let _ = target.upgrade_in_event_loop(move |ui| {
-                        ui.invoke_device_auth_failed(auth_gen as i32, false, err.into());
-                    });
-                    return;
-                }
-            };
-            let user_code = code.user_code.clone();
-            let verify_url = code.verification_url.clone();
-            let check_code = check.clone();
-            let _ = target.upgrade_in_event_loop(move |ui| {
-                if check_code.load(Ordering::Relaxed) == auth_gen {
-                    ui.set_device_auth_code(user_code.into());
-                    ui.set_device_auth_url(verify_url.into());
-                }
-            });
-            let _ = rustferry::system::open_url(&code.verification_url);
-            let mut interval = code.interval.max(3);
-            let deadline = std::time::Instant::now()
-                + std::time::Duration::from_secs(code.expires_in.min(900));
-            while std::time::Instant::now() < deadline {
-                std::thread::sleep(std::time::Duration::from_secs(interval));
-                if check.load(Ordering::Relaxed) != auth_gen {
-                    return;
-                }
-                match auth::poll_login(&code) {
-                    PollResult::Pending => {}
-                    PollResult::SlowDown => interval = (interval + 2).min(15),
-                    PollResult::Failed(msg) => {
-                        let _ = target.upgrade_in_event_loop(move |ui| {
-                            ui.invoke_device_auth_failed(auth_gen as i32, false, msg.into());
-                        });
-                        return;
-                    }
-                    PollResult::Approved(stored) => {
-                        let channels = auth::fetch_subscriptions(&stored.access_token);
-                        let stored_json = serde_json::to_string(&stored).unwrap_or_default();
-                        let channels_json = serde_json::to_string(&channels).unwrap_or_else(|_| "[]".into());
-                        let _ = target.upgrade_in_event_loop(move |ui| {
-                            ui.invoke_device_auth_completed(
-                                auth_gen as i32,
-                                stored_json.into(),
-                                channels_json.into(),
-                            );
-                        });
-                        return;
-                    }
-                }
-            }
-            let _ = target.upgrade_in_event_loop(move |ui| {
-                ui.invoke_device_auth_failed(
-                    auth_gen as i32,
-                    false,
-                    "Reconnect your YouTube account".into(),
-                );
-            });
-        });
-}
-
-fn restore_device_auth(
-    ui: &YTRustWindow,
-    state: &State,
-    mut stored: ytrust_mobile_core::entities::StoredAuth,
-) {
-    let auth_gen = state.borrow().device_auth_generation.fetch_add(1, Ordering::Relaxed) + 1;
-    let target = ui.as_weak();
-    ui.set_account_busy(true);
-    let _ = std::thread::Builder::new()
-        .name("ytrust-device-restore".into())
-        .spawn(move || {
-            let refreshed = auth::refresh_if_needed(&mut stored);
-            let Ok(Some(token)) = refreshed else {
-                let revoked = matches!(refreshed, Ok(None));
-                let _ = target.upgrade_in_event_loop(move |ui| {
-                    let msg = if revoked {
-                        "Reconnect your YouTube account"
-                    } else {
-                        ""
-                    };
-                    ui.invoke_device_auth_failed(auth_gen as i32, revoked, msg.into());
-                });
-                return;
-            };
-            let account = auth::fetch_account(&token).or_else(|| stored.account.clone());
-            stored.account = account;
-            let channels = auth::fetch_subscriptions(&token);
-            let stored_json = serde_json::to_string(&stored).unwrap_or_default();
-            let channels_json = serde_json::to_string(&channels).unwrap_or_else(|_| "[]".into());
-            let _ = target.upgrade_in_event_loop(move |ui| {
-                ui.invoke_device_auth_completed(
-                    auth_gen as i32,
-                    stored_json.into(),
-                    channels_json.into(),
-                );
-            });
-        });
-}
-
-fn authorize(ui: &YTRustWindow, state: &State, interactive: bool, choose_account: bool) {
+fn authorize(ui: &StreamTube, state: &State, interactive: bool, choose_account: bool) {
     if ui.get_account_busy() {
         return;
     }
@@ -904,7 +555,7 @@ fn following_channels(state: &AppState) -> Vec<Channel> {
         .collect()
 }
 
-fn reload(ui: &YTRustWindow, state: &State) {
+fn reload(ui: &StreamTube, state: &State) {
     let screen = ui.get_screen();
     let (feed, empty) = {
         let state = state.borrow();
@@ -949,19 +600,9 @@ fn reload(ui: &YTRustWindow, state: &State) {
         if screen == Screen::Following {
             let channels = following_channels(&state)
                 .into_iter()
-                .map(|channel| {
-                    let badge = channel
-                        .name
-                        .trim()
-                        .chars()
-                        .next()
-                        .map(|c| c.to_uppercase().to_string())
-                        .unwrap_or_default();
-                    ChannelRow {
-                        id: channel.id.clone().into(),
-                        name: channel.name.clone().into(),
-                        badge: badge.into(),
-                    }
+                .map(|channel| ChannelRow {
+                    id: channel.id.clone().into(),
+                    name: channel.name.clone().into(),
                 })
                 .collect::<Vec<_>>();
             ui.set_channels(Rc::new(VecModel::from(channels)).into());
@@ -1006,7 +647,7 @@ fn reload(ui: &YTRustWindow, state: &State) {
     }
 }
 
-fn load_more(ui: &YTRustWindow, state: &State) -> bool {
+fn load_more(ui: &StreamTube, state: &State) -> bool {
     if ui.get_loading_more() {
         return false;
     }
@@ -1027,7 +668,7 @@ fn load_more(ui: &YTRustWindow, state: &State) -> bool {
     true
 }
 
-fn spawn_feed(ui: &YTRustWindow, state: &State, feed: Feed, empty: &'static str) -> bool {
+fn spawn_feed(ui: &StreamTube, state: &State, feed: Feed, empty: &'static str) -> bool {
     let state = state.borrow();
     let transaction = FeedTransaction {
         target: ui.as_weak(),
@@ -1046,7 +687,7 @@ fn spawn_feed(ui: &YTRustWindow, state: &State, feed: Feed, empty: &'static str)
         empty,
     };
     let result = std::thread::Builder::new()
-        .name("ytrust-feed".into())
+        .name("stream-tube-feed".into())
         .spawn(move || {
             fetch_feed(feed, transaction);
         });
@@ -1054,7 +695,7 @@ fn spawn_feed(ui: &YTRustWindow, state: &State, feed: Feed, empty: &'static str)
 }
 
 struct FeedTransaction {
-    target: slint::Weak<YTRustWindow>,
+    target: slint::Weak<StreamTube>,
     request: Arc<AtomicU64>,
     generation: u64,
     next_page: Arc<Mutex<Option<FeedCursor>>>,
@@ -1229,14 +870,14 @@ fn follow_feed(
     })
 }
 
-fn replace_rows(ui: &YTRustWindow, rows: Vec<VideoRow>) {
+fn replace_rows(ui: &StreamTube, rows: Vec<VideoRow>) {
     let model = ui.get_videos();
     if let Some(model) = model.as_any().downcast_ref::<VecModel<VideoRow>>() {
         model.set_vec(rows);
     }
 }
 
-fn append_rows(ui: &YTRustWindow, videos: Vec<Video>, saved: &HashSet<String>) -> usize {
+fn append_rows(ui: &StreamTube, videos: Vec<Video>, saved: &HashSet<String>) -> usize {
     let model = ui.get_videos();
     let Some(rows) = model.as_any().downcast_ref::<VecModel<VideoRow>>() else {
         return 0;
@@ -1269,14 +910,14 @@ fn video_row(video: &Video, saved: bool) -> VideoRow {
     }
 }
 
-fn find_video(ui: &YTRustWindow, id: &str) -> Option<Video> {
+fn find_video(ui: &StreamTube, id: &str) -> Option<Video> {
     ui.get_videos()
         .iter()
         .find(|row| row.id == id)
         .map(video_from_row)
 }
 
-fn feed_videos(ui: &YTRustWindow) -> Vec<Video> {
+fn feed_videos(ui: &StreamTube) -> Vec<Video> {
     ui.get_videos().iter().map(video_from_row).collect()
 }
 
@@ -1296,7 +937,7 @@ fn video_from_row(row: VideoRow) -> Video {
 }
 
 fn open_player(
-    ui: &YTRustWindow,
+    ui: &StreamTube,
     state: &State,
     videos: Vec<Video>,
     first: usize,
@@ -1304,26 +945,19 @@ fn open_player(
     feed: bool,
 ) {
     let has_more = feed && ui.get_has_more();
-    let (number, tracks, prefs) = {
+    let (number, tracks) = {
         let mut state = state.borrow_mut();
         state.playback_number = state.playback_number.wrapping_add(1);
         let number = state.playback_number;
         let tracks = player::tracks(&videos, |id| state.library.is_saved(id));
-        let prefs = PlayerPrefs {
-            audio_only: state.library.audio_only,
-            quality: state.library.preferred_quality,
-            speed: state.library.playback_speed,
-            captions: state.library.captions_enabled,
-        };
         state.playback = Some(Playback {
             number,
             videos,
             shorts,
             feed_generation: feed.then(|| state.request.load(Ordering::Relaxed)),
         });
-        (number, tracks, prefs)
+        (number, tracks)
     };
-    ui.set_mini_visible(false);
     if player::open(
         number,
         &tracks,
@@ -1331,77 +965,19 @@ fn open_player(
         current_language(ui),
         shorts,
         has_more,
-        &prefs,
     )
     .is_err()
     {
         state.borrow_mut().playback = None;
-        show_notice(ui, state, "Could not open the player");
+        ui.set_notice("Could not open the player".into());
     }
 }
 
-fn show_notice(ui: &YTRustWindow, state: &State, message: &str) {
-    ui.set_notice(message.into());
-    let target = ui.as_weak();
-    state.borrow().notice_timer.start(
-        slint::TimerMode::SingleShot,
-        std::time::Duration::from_secs(3),
-        move || {
-            if let Some(ui) = target.upgrade() {
-                ui.set_notice("".into());
-            }
-        },
-    );
-}
-
-fn sync_recent_searches(ui: &YTRustWindow, items: &[String]) {
-    let rows: Vec<slint::SharedString> = items.iter().take(10).map(Into::into).collect();
-    ui.set_recent_searches(Rc::new(VecModel::from(rows)).into());
-}
-
-fn load_video_stream(ui: &YTRustWindow, number: i32, id: String) {
+fn load_video_description(ui: &StreamTube, number: i32, id: String) {
     let language = current_language(ui);
     let target = ui.as_weak();
     let _ = std::thread::Builder::new()
-        .name("ytrust-stream-resolve".into())
-        .spawn(move || {
-            let packet = match youtube::streams::resolve(&id, language) {
-                Ok(stream) => serde_json::to_string(&stream)
-                    .unwrap_or_else(|e| serde_json::json!({ "error": e.to_string() }).to_string()),
-                Err(error) => serde_json::json!({ "error": error }).to_string(),
-            };
-            let _ = target.upgrade_in_event_loop(move |_| {
-                player::set_stream(number, &id, &packet);
-            });
-        });
-}
-
-fn load_video_comments(ui: &YTRustWindow, number: i32, id: String) {
-    let language = current_language(ui);
-    let target = ui.as_weak();
-    let _ = std::thread::Builder::new()
-        .name("ytrust-video-comments".into())
-        .spawn(move || {
-            let items: Vec<_> = Client::new(language)
-                .comments(&id)
-                .into_iter()
-                .map(|(author, body)| serde_json::json!({ "author": author, "body": body }))
-                .collect();
-            if !items.is_empty()
-                && let Ok(packet) = serde_json::to_string(&items)
-            {
-                let _ = target.upgrade_in_event_loop(move |_| {
-                    player::set_comments(number, &id, &packet);
-                });
-            }
-        });
-}
-
-fn load_video_description(ui: &YTRustWindow, number: i32, id: String) {
-    let language = current_language(ui);
-    let target = ui.as_weak();
-    let _ = std::thread::Builder::new()
-        .name("ytrust-video-details".into())
+        .name("stream-tube-video-details".into())
         .spawn(move || {
             if let Some(description) = Client::new(language).description(&id) {
                 let _ = target.upgrade_in_event_loop(move |_| {
@@ -1411,13 +987,13 @@ fn load_video_description(ui: &YTRustWindow, number: i32, id: String) {
         });
 }
 
-fn load_playback_extras(ui: &YTRustWindow, number: i32, id: String, settings: Extras) {
+fn load_playback_extras(ui: &StreamTube, number: i32, id: String, settings: Extras) {
     if !(settings.sponsorblock || settings.dearrow_titles || settings.dislike) {
         return;
     }
     let target = ui.as_weak();
     let _ = std::thread::Builder::new()
-        .name("ytrust-playback-extras".into())
+        .name("stream-tube-playback-extras".into())
         .spawn(move || {
             let extras = services::playback(&id, settings);
             if let Ok(packet) = serde_json::to_string(&extras) {
@@ -1428,7 +1004,7 @@ fn load_playback_extras(ui: &YTRustWindow, number: i32, id: String, settings: Ex
         });
 }
 
-fn save_video(ui: &YTRustWindow, state: &State, video: Video) -> bool {
+fn save_video(ui: &StreamTube, state: &State, video: Video) -> bool {
     let id = video.id.clone();
     edit_library(ui, state, |library| library.toggle_saved(video));
     let saved = state.borrow().library.is_saved(&id);
@@ -1449,7 +1025,7 @@ fn save_video(ui: &YTRustWindow, state: &State, video: Video) -> bool {
     saved
 }
 
-fn edit_library(ui: &YTRustWindow, state: &State, edit: impl FnOnce(&mut Library)) {
+fn edit_library(ui: &StreamTube, state: &State, edit: impl FnOnce(&mut Library)) {
     let mut state = state.borrow_mut();
     let mut updated = state.library.clone();
     edit(&mut updated);
@@ -1460,17 +1036,17 @@ fn edit_library(ui: &YTRustWindow, state: &State, edit: impl FnOnce(&mut Library
     state.library = updated;
 }
 
-fn feed_error(ui: &YTRustWindow) {
+fn feed_error(ui: &StreamTube) {
     ui.set_busy(false);
     ui.set_failed(true);
     ui.set_message("Could not load videos".into());
 }
 
-fn current_language(ui: &YTRustWindow) -> Language {
+fn current_language(ui: &StreamTube) -> Language {
     Language::from_locale(&ui.global::<UiText>().get_language())
 }
 
-fn select_language(ui: &YTRustWindow, language: Language, device: Language) {
+fn select_language(ui: &StreamTube, language: Language, device: Language) {
     let choice = Language::OPTIONS
         .iter()
         .position(|option| *option == language)

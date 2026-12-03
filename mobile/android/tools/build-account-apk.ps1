@@ -31,41 +31,9 @@ $androidNamespace = 'http://schemas.android.com/apk/res/android'
 $gradleManifest = [System.Xml.XmlDocument]::new()
 $gradleManifest.Load((Join-Path $generated 'AndroidManifest.xml'))
 $gradleManifest.DocumentElement.RemoveAttribute('package')
-$wakeLock = 'android.permission.WAKE_LOCK'
-$hasWakeLock = $false
-foreach ($perm in $gradleManifest.SelectNodes('/manifest/uses-permission')) {
-    if ($perm.GetAttribute('name', $androidNamespace) -eq $wakeLock) { $hasWakeLock = $true }
-}
-if (-not $hasWakeLock) {
-    $permNode = $gradleManifest.CreateElement('uses-permission')
-    $permNode.SetAttribute('name', $androidNamespace, $wakeLock)
-    $gradleManifest.DocumentElement.AppendChild($permNode) | Out-Null
-}
 $app = $gradleManifest.SelectSingleNode('/manifest/application')
 $app.RemoveAttribute('debuggable', $androidNamespace)
 $app.RemoveAttribute('extractNativeLibs', $androidNamespace)
-$mainActivity = $app.SelectSingleNode('activity')
-if ($mainActivity) {
-    $mainActivity.SetAttribute('supportsPictureInPicture', $androidNamespace, 'true')
-    $mainActivity.SetAttribute('configChanges', $androidNamespace, 'orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden')
-    $mainActivity.SetAttribute('exported', $androidNamespace, 'true')
-    $intentFilter = $gradleManifest.CreateElement('intent-filter')
-    $viewAction = $gradleManifest.CreateElement('action')
-    $viewAction.SetAttribute('name', $androidNamespace, 'android.intent.action.VIEW')
-    $intentFilter.AppendChild($viewAction) | Out-Null
-    foreach ($catName in @('android.intent.category.DEFAULT', 'android.intent.category.BROWSABLE')) {
-        $cat = $gradleManifest.CreateElement('category')
-        $cat.SetAttribute('name', $androidNamespace, $catName)
-        $intentFilter.AppendChild($cat) | Out-Null
-    }
-    foreach ($hostName in @('youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be')) {
-        $dataNode = $gradleManifest.CreateElement('data')
-        $dataNode.SetAttribute('scheme', $androidNamespace, 'https')
-        $dataNode.SetAttribute('host', $androidNamespace, $hostName)
-        $intentFilter.AppendChild($dataNode) | Out-Null
-    }
-    $mainActivity.AppendChild($intentFilter) | Out-Null
-}
 $gradleManifest.Save((Join-Path $inputs 'AndroidManifest.xml'))
 
 $metadata = cargo metadata --manifest-path (Join-Path $mobile 'Cargo.toml') --locked --filter-platform aarch64-linux-android --format-version 1 | ConvertFrom-Json
@@ -80,7 +48,7 @@ $nativeLibraries = @(
 foreach ($library in $nativeLibraries) {
     $destination = Join-Path $inputs "jniLibs/$($library.abi)"
     New-Item -ItemType Directory -Force -Path $destination | Out-Null
-    $native = Join-Path $mobile "target/$($library.target)/release/libytrust_android.so"
+    $native = Join-Path $mobile "target/$($library.target)/release/libstream_tube_android.so"
     Copy-Item -LiteralPath $native -Destination $destination
 }
 
@@ -93,15 +61,15 @@ $versionName = $Matches[2]
 $gradleArguments = @(
     '--no-daemon', '--project-dir', $googleProject, "--project-cache-dir=$inputs/gradle-cache",
     "-PferryInputs=$inputs", "-PferryGenerated=$generated", "-PslintJava=$slintJava",
-    "-PytrustVersionCode=$versionCode", "-PytrustVersion=$versionName", 'assembleRelease'
+    "-PstreamTubeVersionCode=$versionCode", "-PstreamTubeVersion=$versionName", 'assembleRelease'
 )
 & $Gradle @gradleArguments
 if ($LASTEXITCODE -ne 0) { throw 'Google Play services packaging failed.' }
 
-$unsigned = Join-Path $googleProject 'build/outputs/apk/release/YTRust-release-unsigned.apk'
+$unsigned = Join-Path $googleProject 'build/outputs/apk/release/StreamTube-release-unsigned.apk'
 if (-not (Test-Path -LiteralPath $unsigned)) { throw 'Missing unsigned APK.' }
-$aligned = Join-Path $inputs 'ytrust-aligned.apk'
-$release = Join-Path $inputs "YTRust-Android-$versionName.apk"
+$aligned = Join-Path $inputs 'stream-tube-aligned.apk'
+$release = Join-Path $inputs "Stream-Tube-Android-$versionName.apk"
 & $align -P 16 -f 4 $unsigned $aligned
 if ($LASTEXITCODE -ne 0) { throw 'APK alignment failed.' }
 

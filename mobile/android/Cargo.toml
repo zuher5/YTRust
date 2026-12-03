@@ -1,16 +1,15 @@
 [package]
-name = "ytrust-android"
-version = "1.0.5-ytrust"
+name = "stream-tube-android"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.92"
 license = "MIT"
 publish = false
 
 [workspace]
-members = [".", "core"]
 
 [lib]
-name = "ytrust_android"
+name = "stream_tube_android"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
@@ -23,7 +22,6 @@ slint = { version = "=1.17.1", default-features = false, features = ["std", "com
 sys-locale = "0.3.2"
 ureq = "3.4.0"
 url = "2.5"
-ytrust-mobile-core = { path = "core" }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22.4"

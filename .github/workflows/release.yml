@@ -52,15 +52,8 @@ jobs:
     with:
       package: true
 
-  android:
-    needs: check
-    uses: ./.github/workflows/android.yml
-    with:
-      package: true
-    secrets: inherit
-
   publish:
-    needs: [check, windows, android]
+    needs: [check, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write       # create the draft release and upload its files

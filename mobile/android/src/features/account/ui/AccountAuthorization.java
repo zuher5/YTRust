@@ -1,4 +1,4 @@
-package io.github.zuher5.ytrust;
+package io.github.shiroksh.streamtube;
 
 import android.app.Activity;
 import android.app.Fragment;
@@ -30,7 +30,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class AccountAuthorization extends Fragment {
-    private static final String TAG = "ytrust-google-authorization";
+    private static final String TAG = "stream-tube-google-authorization";
     private static final String READ_ONLY = "https://www.googleapis.com/auth/youtube.readonly";
     private static final int LAUNCH_CONSENT = 702;
     private static final int OK = 0;

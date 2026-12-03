@@ -1,6 +1,6 @@
-# YTRust for Android
+# Stream Tube for Android
 
-YTRust for Android brings the YTRust / Stream Tube browsing experience to phones. The interface is built in Slint and the Android runtime uses RustFerry. The desktop project was created by Avaneesh Inamdar.
+Stream Tube for Android brings the Stream Tube Desktop browsing interface to phones. The interface is built in Slint and the Android runtime uses RustFerry. The desktop project was created by Avaneesh Inamdar.
 
 Home opens to a video feed with music, games, tech, and live categories. Swipe through the feed to load more videos. The bottom bar switches between Home, Shorts, Subscriptions, and Library. Shorts opens a portrait player. Swipe up for the next video or down to go back.
 
@@ -8,7 +8,7 @@ For you mixes videos related to recent watches and searches with uploads from fo
 
 Search opens from the header and accepts video titles and YouTube video or playlist links. Tap a video to watch it in a queue. The watch screen has a timeline, play and pause, ten-second jumps and fullscreen. You can save or share the video, open its channel and scroll through its description.
 
-Settings offers 12 interface languages (including Bahasa Indonesia), the device language, and a thumbnail toggle. Subscriptions, saved videos, and viewing history work locally. Sign in from Subscriptions or Settings to read your YouTube subscriptions. Settings also lets you switch accounts, refresh subscriptions and disconnect.
+Settings offers the same 11 interface languages as the desktop app, the device language, and a thumbnail toggle. Subscriptions, saved videos, and viewing history work locally. Sign in from Subscriptions or Settings to read your YouTube subscriptions. Settings also lets you switch accounts, refresh subscriptions and disconnect.
 
 SponsorBlock skips sponsor, self-promotion and interaction segments. It marks other supported segments below the player. Settings also offers DeArrow titles and thumbnails and Return YouTube Dislike counts.
 
@@ -24,13 +24,13 @@ cargo test --locked --lib
 ./tools/build-account-apk.ps1
 ```
 
-On Linux / CI, run `./tools/build-apk.sh` from `mobile/android`. The build scripts package the Rust libraries and Android bridge with RustFerry + Gradle and sign `target/google-play/YTRust-Android-<version>.apk`.
+Run the commands from `mobile/android`. The script builds the Rust libraries and Android bridge with RustFerry, packages Google Play services with the Android Gradle plugin, and signs `target/google-play/Stream-Tube-Android-0.1.0.apk` with the local RustFerry signing identity.
 
 ## Google authorization
 
-Enable YouTube Data API v3 in Google Cloud. Create an Android OAuth client for `io.github.zuher5.ytrust` and enter the SHA-1 fingerprint printed by the build. During testing, add the Google account to the project's OAuth test audience.
+Enable YouTube Data API v3 in Google Cloud. Create an Android OAuth client for `io.github.shiroksh.streamtube` and enter the SHA-1 fingerprint printed by the build. During testing, add the Google account to the project's OAuth test audience.
 
-Sign-in uses the Google Play services authorization dialog. YTRust requests `youtube.readonly` and fetches the account's channel name and subscriptions. See the [privacy notice](PRIVACY.md) for details.
+Sign-in uses the Google Play services authorization dialog. Stream Tube requests `youtube.readonly` and fetches the account's channel name and subscriptions. See the [privacy notice](PRIVACY.md) for details.
 
 ## Attribution
 

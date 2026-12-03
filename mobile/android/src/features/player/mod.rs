@@ -5,10 +5,7 @@ use serde::Serialize;
 mod android;
 
 #[cfg(target_os = "android")]
-pub use android::{
-    append, close, describe, listen, open, restore, set_comments, set_extras, set_stream,
-    toggle_play, update_saved,
-};
+pub use android::{append, describe, listen, open, set_extras, update_saved};
 
 #[derive(Serialize)]
 struct Track<'a> {
@@ -17,14 +14,6 @@ struct Track<'a> {
     channel: &'a str,
     channel_link: bool,
     saved: bool,
-}
-
-#[derive(Serialize)]
-pub struct PlayerPrefs {
-    pub audio_only: bool,
-    pub quality: u32,
-    pub speed: f32,
-    pub captions: bool,
 }
 
 pub fn tracks(videos: &[Video], is_saved: impl Fn(&str) -> bool) -> String {
@@ -49,7 +38,6 @@ pub fn open(
     _: crate::shared::i18n::Language,
     _: bool,
     _: bool,
-    _: &PlayerPrefs,
 ) -> Result<(), String> {
     Err("The embedded player needs Android".to_owned())
 }
@@ -68,18 +56,3 @@ pub fn describe(_: i32, _: &str, _: &str) {}
 
 #[cfg(not(target_os = "android"))]
 pub fn set_extras(_: i32, _: &str, _: &str) {}
-
-#[cfg(not(target_os = "android"))]
-pub fn set_stream(_: i32, _: &str, _: &str) {}
-
-#[cfg(not(target_os = "android"))]
-pub fn set_comments(_: i32, _: &str, _: &str) {}
-
-#[cfg(not(target_os = "android"))]
-pub fn restore(_: i32) {}
-
-#[cfg(not(target_os = "android"))]
-pub fn toggle_play(_: i32) {}
-
-#[cfg(not(target_os = "android"))]
-pub fn close(_: i32) {}

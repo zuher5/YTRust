@@ -42,17 +42,17 @@ Judul draft sekarang `YTRust <versi>`; nama file ZIP memakai `YTRust-`.
 
 ## Konsekuensi yang perlu diketahui
 
-- **Update dalam aplikasi tetap dari upstream.** `src/updater.rs` tidak diubah:
-  ia mencari aset `*-setup.exe` dari repo `Avaneesh-Inamdar/Stream-Tube-Desktop`,
-  jadi pembaruan otomatis masih berjalan seperti Stream Tube. ZIP milik fork
-  tidak dipakai updater (memang disengaja: backend ikut upstream).
+- ~~**Update dalam aplikasi tetap dari upstream.**~~ **Sudah tidak berlaku sejak
+  1.0.5:** `src/updater.rs` kini membaca `zuher5/YTRust` saja, lihat
+  `docs/fork-update-1.0.4.md`.
 - Kalau nanti updater diarahkan ke repo fork, `pick_asset()` harus diajari
   menerima `.zip`; saat ini ia hanya menerima `*setup.exe` (Windows) dan
   `*.tar.gz`/`*.AppImage` (Linux). Itu perubahan backend, bukan frontend.
 - Sisa hal "platform lain" yang belum dihapus dan tidak dipakai build:
-  `installer/` (Inno), `packaging/linux/`, `mobile/android/`, dan bagian
-  Linux/macOS di README. Semuanya tidak ikut terbangun, jadi sengaja dibiarkan
-  supaya diff dengan upstream tetap kecil.
+  `installer/` (Inno), `packaging/linux/`, dan bagian Linux/macOS di README.
+  Semuanya tidak ikut terbangun, jadi sengaja dibiarkan supaya diff dengan
+  upstream tetap kecil. `mobile/android/` sejak 1.0.6 identik dengan upstream
+  dan tidak dibangun (lihat `docs/fork-mobile.md`).
 
 ## Verifikasi
 

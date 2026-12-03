@@ -1,6 +1,6 @@
 use crate::{
     entities::{Channel, Video},
-    i18n::Language,
+    shared::i18n::Language,
 };
 use image::{ImageFormat, ImageReader, RgbaImage};
 use serde_json::{Deserializer, Value, json};
@@ -194,25 +194,8 @@ impl Client {
         Some(videos)
     }
 
-    pub fn comments(&self, id: &str) -> Vec<(String, String)> {
-        if !is_video_id(id) {
-            return Vec::new();
-        }
-        let Some(payload) = self.innertube("next", json!({ "videoId": id })) else {
-            return Vec::new();
-        };
-        let Some(token) = find_comment_token(&payload) else {
-            return Vec::new();
-        };
-        let Some(resp) = self.innertube("next", json!({ "continuation": token })) else {
-            return Vec::new();
-        };
-        collect_comments(&resp)
-    }
-
     fn locale(&self) -> (&'static str, &'static str) {
         let region = match self.language {
-            Language::Indonesian => "ID",
             Language::Azerbaijani => "AZ",
             Language::German => "DE",
             Language::French => "FR",
@@ -306,61 +289,6 @@ fn safe_data_origin(url: &Url) -> bool {
         && url.password().is_none()
 }
 
-fn find_comment_token(value: &Value) -> Option<String> {
-    let results = value.pointer("/contents/twoColumnWatchNextResults/results/results/contents")?;
-    let arr = results.as_array()?;
-    for item in arr {
-        if let Some(section) = item.get("itemSectionRenderer") {
-            let id = section
-                .get("sectionIdentifier")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            if id == "comment-item-section" {
-                return section
-                    .pointer("/contents/0/continuationItemRenderer/continuationEndpoint/continuationCommand/token")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned);
-            }
-        }
-    }
-    None
-}
-
-fn collect_comments(value: &Value) -> Vec<(String, String)> {
-    let mut out = Vec::new();
-    let Some(mutations) = value
-        .pointer("/frameworkUpdates/entityBatchUpdate/mutations")
-        .and_then(Value::as_array)
-    else {
-        return out;
-    };
-    for m in mutations {
-        let Some(payload) = m.pointer("/payload/commentEntityPayload") else {
-            continue;
-        };
-        let author = payload
-            .pointer("/author/displayName")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim();
-        let body = payload
-            .pointer("/properties/content/content")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .trim();
-        if !author.is_empty() && !body.is_empty() {
-            out.push((
-                author.chars().take(60).collect(),
-                body.chars().take(500).collect(),
-            ));
-            if out.len() >= 25 {
-                break;
-            }
-        }
-    }
-    out
-}
-
 fn find_value<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     match value {
         Value::Object(fields) => fields
@@ -442,10 +370,6 @@ pub fn video_id(input: &str) -> Option<String> {
         _ => return None,
     };
     (is_video_id(&id) && path.all(str::is_empty)).then_some(id)
-}
-
-pub fn parse_tv_videos(data: &Value) -> Option<Vec<Video>> {
-    parse_search_results(data, false, None)
 }
 
 fn parse_search_results(

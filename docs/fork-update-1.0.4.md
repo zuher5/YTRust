@@ -34,7 +34,8 @@ ter-commit; tanpa itu fix RTL hilang dan build Linux gagal.
    `src/ui/mod.rs`, `src/main.rs`, `src/ui/pages/settings.rs`.
 6. Build desktop divalidasi lokal dengan `cargo check` → exit 0
    (14 warning dead-code lama, tidak ada yang baru dari merge).
-   Build Windows + Android tetap lewat GitHub Actions.
+   Build Windows lewat GitHub Actions (job Android dihapus di 1.0.6, lihat
+   `docs/fork-mobile.md`).
 
 ## Skema versi fork
 
@@ -45,7 +46,8 @@ ter-commit; tanpa itu fix RTL hilang dan build Linux gagal.
   1.0.3 menjadi (1,0,3,9,0), jadi build fork tetap dianggap lebih baru dan
   updater tidak menawarkan turun versi.
 - `mobile/android/ferry.toml` ikut disetel: `version = "1.0.4"`,
-  `display_version = "1.0.4-ytrust"`.
+  `display_version = "1.0.4-ytrust"` (sejak 1.0.6 `mobile/` kembali ke upstream,
+  jadi angka versinya juga kembali ke `0.1.0` upstream).
 - Installer Inno Setup memakai bagian numerik saja: `AppVersion 1.0.4`.
 
 ## Artefak rilis

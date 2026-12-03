@@ -2,10 +2,10 @@ schema_version = 1
 platforms = ["android"]
 
 [app]
-name = "YTRust"
-identifier = "io.github.zuher5.ytrust"
-version = "1.0.5"
-display_version = "1.0.5-ytrust"
+name = "Stream Tube"
+identifier = "io.github.shiroksh.streamtube"
+version = "0.1.0"
+display_version = "0.1.0"
 
 [app.window]
 orientation = "automatic"

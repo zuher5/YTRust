@@ -1,62 +1,50 @@
 # AGENTS.md — YTRust
 
-Repo: klien YouTube pihak ketiga. `core/` dan `shared/` Rust, `mobile/android/` Slint 1.17 + Java (RustFerry), `desktop/` Slint. minSDK 26.
+Fork dari [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop)
+(Rust + GPUI). Fokus fork: branding YTRust, UI bergaya NewPipe, dan updater yang
+membaca repo ini. Desktop ada di `src/`, `installer/`, `packaging/`.
 
-## Konteks wajib sebelum menyentuh UI
+## Keadaan repo (penting)
 
-Sebelum mengubah file apa pun di `mobile/android/src/app/` atau `mobile/android/src/features/player/ui/`, baca dua file ini dan patuhi 100%:
+- **`mobile/android/` sengaja dibiarkan sama persis dengan upstream.** Fork tidak
+  lagi mengembangkan app Android; APK tidak dibangun dan tidak dirilis. Jangan
+  menambahkan fitur, tema, atau perbaikan Slint/Java di sana tanpa diminta —
+  merge upstream berikutnya harus bersih di direktori itu.
+- Kerja Android lama milik fork disimpan di branch `archive/android-1.0.5`
+  (spec UI-nya masih ada di `docs/design/`). Kalau perlu dilanjutkan:
+  `git checkout archive/android-1.0.5 -- mobile/`.
+- Rilis hanya untuk Windows (ZIP portable + installer Inno) lewat
+  `.github/workflows/release.yml`; tidak ada job Linux/macOS/Android.
 
-- `docs/design/DESIGN_SYSTEM.md` — token warna, tipografi, spasi, komponen
-- `docs/design/UI_SPEC.md` — spesifikasi tiap layar, dp per elemen, urutan tugas
+## Aturan fork
 
-Jangan mulai menulis kode UI sebelum kedua file itu dibaca di sesi yang sama.
-
-## Aturan keras (jangan dilanggar tanpa izin eksplisit)
-
-1. **Nol literal warna di luar file tema.** Semua warna hanya boleh berasal dari `mobile/android/src/app/theme.slint` (Slint) atau `mobile/android/src/features/player/ui/Theme.java` (Java). Dilarang menulis `#1a2b3c` atau `0xFF1A2B3C` di file lain. Kalau butuh warna baru, tambahkan token dulu.
-2. **Satu warna aksen: `#ff5252`.** Tidak ada pink/merah lain. Warna aksen hanya untuk: state aktif, fokus, progress, dan teks aksi tunggal. Bukan untuk background tombol penuh.
-3. **Tidak ada glyph Unicode sebagai ikon.** `▶ Ⅱ ⛶ ⏭ ‹ ✓ ×` dilarang. Semua ikon = `Path` 24-viewbox di Slint atau `VectorDrawable` di Java, diambil dari Material Symbols (Apache 2.0).
-4. **Tidak ada tombol teks berwarna sebagai toggle.** Toggle = `SettingRow` dengan `Switch`. Filter = `Tab` dengan indikator garis 2dp. Aksi di layar video = `ControlButton` 80×55dp ikon+label.
-5. **Target sentuh minimal 44dp**, kontrol utama player 56dp, tombol play 72dp.
-6. **Semua string lewat `UiText.tr`.** Jangan hardcode teks UI, termasuk teks baru. Tambahkan key ke `core/src/locales.json` untuk 12 bahasa (minimal en + id terisi, sisanya fallback en).
-7. **Setiap elemen interaktif punya `accessible-role` dan `accessible-label`.** Toggle wajib `accessible-role: checkbox` + `accessible-checked`.
-8. **Jangan menyalin kode, layout XML, atau drawable dari NewPipe.** NewPipe GPLv3; YTRust hanya meniru pola tata letak dan angka dp. Ikon ambil dari Material Symbols.
-9. **Satu komponen untuk satu peran.** Dilarang membuat varian paralel (`VideoCard` lama + `StreamItem` baru hidup bersamaan). Saat mengganti komponen, hapus yang lama dan perbaiki semua pemakainya dalam commit yang sama.
-10. **Jangan menambah dependency baru** (library Android, crate, atau paket npm) tanpa menanyakan dulu.
-
-## Alur kerja yang diharapkan
-
-- Kerjakan satu tugas dari `docs/design/UI_SPEC.md` bagian "Urutan tugas" per sesi, berurutan. Jangan melompat.
-- Setelah tiap tugas: jalankan `cargo check` di `mobile/android/`, pastikan `ui.slint` terkompilasi, lalu laporkan file yang diubah.
-- Sebelum commit, cek ulang terhadap "Checklist penerimaan" di akhir `UI_SPEC.md`. Tulis hasil checklist di pesan commit atau laporan akhir.
-- Jika sebuah instruksi di spec bentrok dengan kode yang ada, ikuti spec dan sebutkan bentroknya di laporan. Jangan diam-diam memilih sendiri.
+1. **Versi** `<patch upstream + 1>-ytrust` di `Cargo.toml` + `installer/streamtube.iss`
+   (bagian numerik saja untuk Inno). Rilis: tag `v<versi>`, misal `v1.0.6-ytrust`.
+   Workflow menolak jalan kalau tag tidak sama dengan `v` + versi di `Cargo.toml`.
+2. **Updater hanya membaca `zuher5/YTRust`** (`src/updater.rs`: `REPO`,
+   `RELEASE_REPOS`, `RELEASES_PAGE`). Jangan pernah menerima aset dari repo
+   upstream: Stream Tube akan menimpa build fork. Ada tesnya.
+3. **Branding**: judul jendela/tray/About = YTRust; string i18n tetap "Stream Tube"
+   supaya kunci terjemahan di `src/i18n/locales/*.json` tidak pecah.
+4. **Merge upstream** dengan `git merge upstream/main`, bukan rebase. Konflik yang
+   rutin muncul hanya `Cargo.toml`, `Cargo.lock`, `README.md`; pertahankan versi
+   fork dan README fork.
+5. Commit message: `tipe(scope): ringkasan` (contoh `feat(updater): ...`).
 
 ## Build dan verifikasi
 
 ```bash
-# cek kompilasi Rust + Slint
-cd mobile/android && cargo check
-
-# build debug APK (butuh Android SDK/NDK terpasang)
-cargo ferry build --debug
-
-# format & lint
-cargo fmt --all
-cargo clippy --all-targets -- -D warnings
+cargo check                     # desktop
+cargo test --bin streamtube     # unit test (updater, downloads, store, ...)
+cargo fmt --all && cargo clippy --all-targets -- -D warnings
 ```
 
-Uji manual minimal di emulator 360×640 dan 412×820, tema gelap, bahasa Indonesia dan Jerman (untuk cek label panjang).
+Linux butuh `libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev` untuk menautkan
+test; build Windows/rilis dilakukan di CI, bukan lokal.
 
-## Gaya kode
+## Dokumen
 
-- Slint: nama komponen `PascalCase`, properti `kebab-case`, satu komponen per peran, properti `in`/`out` dideklarasikan eksplisit.
-- Java: tanpa library UI eksternal, pakai View klasik, konstanta dp lewat helper `dp(int)` yang sudah ada.
-- Rust: `cargo fmt` default, tanpa `unwrap()` di jalur UI.
-- Commit: `ui(scope): ringkasan singkat`, contoh `ui(feed): ganti VideoCard dengan StreamItem 96dp`.
-
-## Yang TIDAK boleh diubah tanpa diminta
-
-- Logika ekstraksi stream di `core/` dan `Media3StreamEngine.java`
-- Struktur navigasi `tab`/`screen`/`auxiliary` (boleh ditata ulang tampilannya, bukan model datanya)
-- Penanganan safe-area insets dan hardware back yang sudah ada
-- Versi dependency di `Cargo.toml` dan `ferry.toml`
+- `docs/fork-mobile.md` — kenapa mobile kembali ke upstream dan cara membaliknya
+- `docs/fork-update-1.0.4.md` — catatan merge upstream 1.0.3 + updater fork
+- `docs/fork-build-windows-zip.md` — cara build ZIP/installer Windows
+- `docs/fork-ytrust.md` — ringkasan rebrand
