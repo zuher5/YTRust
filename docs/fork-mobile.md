@@ -1,57 +1,80 @@
-# Mobile/Android kembali ke upstream (1.0.6-ytrust)
+# Android: app upstream, APK ditandatangani fork (1.0.7-ytrust)
 
-Status: diterapkan. `mobile/` di `main` sekarang **identik dengan `upstream/main`**.
+Status: diterapkan. `Android/StreamTube-Android/` adalah app Android **upstream apa
+adanya**; fork hanya membangun dan menandatanganinya, lalu ikut merilis APK itu.
 
-## Kenapa
+## Riwayat singkat
 
-App Android di `mobile/android` memang berasal dari upstream (commit upstream
-`e43f081` "feat(android): add Stream Tube mobile app" dan `3a9c760`), lalu fork
-mengembangkannya sendiri: +6.760 / −2.092 baris di 48 berkas (crate `core/`,
-`src/app/components/*.slint`, `theme.slint`, `Media3StreamEngine.java`,
-`VideoPlayer.java` 1.536 baris, ikon vektor, `tools/build-apk.sh`).
+1. Upstream dulu punya app Android di `mobile/android` (versi 0.1.0). Fork sempat
+   mengembangkannya sendiri (+6.760 / −2.092 baris), tapi hasilnya belum layak →
+   pada 1.0.6 `mobile/` dikembalikan persis ke upstream dan job APK dihapus.
+2. Upstream 1.0.4/1.0.5 lalu **menulis ulang app Android** di
+   `Android/StreamTube-Android` (Kotlin/Gradle, updater sendiri, live chat,
+   fullscreen ala YouTube, perbaikan Shorts) dan merilis APK sendiri
+   (`android-v1.0.1`, `android-v1.1.0`), sekaligus menghapus `mobile/`.
+3. Sejak 1.0.7 fork mengadopsi app itu: `mobile/` hilang lewat merge,
+   `Android/StreamTube-Android/` dipakai tanpa perubahan, dan APK ditandatangani
+   keystore milik fork supaya bisa dipasang dan di-update di HP.
 
-Hasilnya belum layak dipakai, dan biayanya nyata:
+## Apa yang fork ubah dari upstream
 
-- Upstream sendiri **tidak punya workflow Android dan tidak pernah merilis APK**
-  (rilisnya Windows, Linux, macOS). Jadi "ikut upstream" untuk mobile berarti
-  tidak ada APK — bukan APK versi upstream.
-- Tidak ada secret signing di repo (`gh secret list` kosong), jadi APK selama ini
-  ditandatangani identitas lokal `cargo-ferry`, bukan keystore rilis.
-- Job `android` menambah ~5 menit ke setiap rilis dan menggandakan permukaan
-  yang harus dirawat saat merge upstream.
+Hanya hal-hal yang menyangkut tanda tangan dan branding rilis:
 
-## Apa yang berubah
-
-| Sebelum | Sesudah |
+| Berkas | Perubahan fork |
 | --- | --- |
-| `mobile/` = fork (51 berkas, versi `1.0.5-ytrust`) | `mobile/` = upstream (33 berkas, versi `0.1.0`) |
-| `.github/workflows/android.yml` membangun APK | berkas dihapus |
-| `release.yml`: job `android`, `publish.needs: [check, windows, android]` | job dihapus, `needs: [check, windows]` |
-| APK `YTRust-Android-<versi>.apk` di setiap rilis | tidak ada APK di rilis |
+| `Android/StreamTube-Android/**` | **tidak ada** — identik dengan upstream |
+| `.github/workflows/android.yml` | action dibump ke major Node 24 (checkout@v7, setup-java@v6, setup-android@v4, setup-gradle@v6, upload-artifact@v7); logika sama |
+| `.github/workflows/android-release.yml` | idem untuk checkout/download-artifact |
+| `.github/workflows/release.yml` | job `android` upstream dipakai, `publish.needs = [check, windows, android]` |
 
-`mobile/` adalah workspace terpisah (punya `Cargo.lock` sendiri), jadi build
-desktop tidak terpengaruh sama sekali. Versi `mobile/android` tidak ikut disetel
-ke skema `-ytrust` lagi: itu angka versi upstream.
+Nama APK tetap `StreamTube-Android-<versionName>.apk` (versinya dari
+`app/build.gradle.kts`, milik upstream), karena berkas itu memang aplikasi
+upstream. Branding YTRust tetap hanya di aplikasi desktop.
 
-## Kerja fork tidak hilang
+## Keystore rilis
 
-Branch `archive/android-1.0.5` (di-push ke origin) berisi keadaan terakhir kerja
-Android fork, termasuk `docs/design/UI_SPEC.md` + `DESIGN_SYSTEM.md` yang dipakai
-saat itu. Mengembalikannya:
+Signing lewat `signingConfigs.release` di `app/build.gradle.kts`, yang membaca
+`ANDROID_KEYSTORE_PATH` + tiga nilai lain dari environment. Workflow mengisi itu
+dari secret repo:
+
+| Secret | Isi |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64 -w0` dari berkas `.jks` |
+| `ANDROID_STORE_PASSWORD` | password keystore |
+| `ANDROID_KEY_ALIAS` | alias kunci (`ytrust`) |
+| `ANDROID_KEY_PASSWORD` | password kunci |
+
+Membuat keystore baru (lakukan di mesin yang dipercaya, jangan simpan di repo):
 
 ```bash
-git checkout archive/android-1.0.5 -- mobile/
-# lalu pulihkan job android di release.yml + .github/workflows/android.yml dari branch itu
+mkdir -p ~/keys && chmod 700 ~/keys
+keytool -genkeypair -v -keystore ~/keys/ytrust-release.jks -alias ytrust \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=YTRust, O=zuher5, C=ID"
+base64 -w0 ~/keys/ytrust-release.jks | gh secret set ANDROID_KEYSTORE_BASE64 -R zuher5/YTRust
+gh secret set ANDROID_STORE_PASSWORD -R zuher5/YTRust --body "<password keystore>"
+gh secret set ANDROID_KEY_ALIAS -R zuher5/YTRust --body ytrust
+gh secret set ANDROID_KEY_PASSWORD -R zuher5/YTRust --body "<password kunci>"
 ```
 
-## Kalau nanti mau APK lagi
+Keystore hanya bisa diunduh **sekali** dari mesin pembuatnya: GitHub secrets tidak
+bisa dibaca ulang. Ganti keystore = pengguna harus mencopot APK lama sebelum
+memasang yang baru (Android menolak update dengan tanda tangan berbeda), kecuali
+memakai Play App Signing.
 
-Ada dua jalan, dan keduanya butuh kerja baru (tidak bisa dites di sandbox tanpa
-Android SDK/NDK):
+## Build dan verifikasi
 
-1. **Ikut upstream apa adanya**: pakai `mobile/android/README.md` upstream
-   (Rust 1.92, JDK 17, SDK 36, NDK 29, Gradle 8.14.3, `cargo-ferry 0.1.0`,
-   `tools/build-account-apk.ps1`). Hasilnya app Stream Tube 0.1.0, bukan YTRust.
-2. **Bangun di atas upstream**: tulis skrip build shell untuk CI di atas basis
-   upstream, lalu tambahkan keystore rilis sebagai secret. Ini fork baru untuk
-   mobile, jadi merge upstream berikutnya akan berkonflik di `mobile/` lagi.
+Jangan build di sandbox (tidak ada Android SDK/NDK di sana dan `gradlew` butuh
+Gradle + JDK). Semua lewat GitHub:
+
+```bash
+gh workflow run android.yml --ref ci/check -R zuher5/YTRust
+gh run watch $(gh run list -w Android -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
+```
+
+Workflow menjalankan unit test (`testDebugUnitTest`), membangun
+`assembleRelease`, lalu memverifikasi tanda tangan dengan `apksigner`. Rilis
+membawa APK itu bersama ZIP/installer Windows.
+
+`android-release.yml` (warisan upstream) hanya jalan untuk tag `android-v*`.
+Fork tidak memakai jalur itu; ia dibiarkan apa adanya supaya merge berikutnya
+tidak berkonflik.

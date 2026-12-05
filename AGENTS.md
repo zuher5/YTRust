@@ -44,6 +44,13 @@ gh run download <run-id> -n windows-x64 -D ~/dist -R zuher5/YTRust
 gh run cancel <run-id> -R zuher5/YTRust
 ```
 
+Build Android juga hanya di GitHub (tidak ada Android SDK/NDK di sandbox):
+
+```bash
+gh workflow run android.yml --ref ci/check -R zuher5/YTRust
+gh run watch $(gh run list -w Android -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
+```
+
 `windows.yml` berisi `cargo build --release --locked` + `cargo test --release --locked`.
 Push ke `main` memicunya otomatis, tetapi hanya kalau yang berubah salah satu dari:
 `src/**`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `assets/**`, atau workflow itu
@@ -72,6 +79,9 @@ Semua action yang dipakai:
 | `actions/upload-artifact` | `v7` | nama artefak wajib unik per job |
 | `actions/download-artifact` | `v8` | unduh *by name* + `merge-multiple`, bukan *by ID* |
 | `actions/attest-build-provenance` | `v4` | butuh `id-token: write` + `attestations: write` |
+| `actions/setup-java` | `v6` | `distribution: temurin`, `java-version: 21` |
+| `android-actions/setup-android` | `v4` | input `packages` (paket SDK dipisah spasi) |
+| `gradle/actions/setup-gradle` | `v6` | |
 | `Swatinem/rust-cache` | `v2` | |
 
 Jangan kembali ke `@v4` untuk checkout/upload/download: itu runtime Node 20 yang
@@ -84,7 +94,8 @@ Rilis hanya untuk Windows: ZIP portable + installer Inno, dibuat
 job Linux/macOS/Android dan tidak ada APK.
 
 ```bash
-# 1. naikkan versi di Cargo.toml dan installer/streamtube.iss (bagian numerik)
+# 1. naikkan versi di Cargo.toml dan installer/streamtube.iss (bagian numerik);
+#    APK memakai versionName upstream di Android/StreamTube-Android/app/build.gradle.kts
 # 2. commit, lalu tag harus sama dengan "v" + versi Cargo.toml
 git tag -a v1.0.7-ytrust -m "YTRust 1.0.7-ytrust"
 git push origin main && git push origin v1.0.7-ytrust
@@ -101,13 +112,21 @@ dengan `v` + versi di `Cargo.toml`. Langkah `Attest build provenance` sesekali
 gagal karena timeout `rekor.sigstore.dev` — itu gangguan sementara, ulangi dengan
 `gh run rerun <run-id> --failed -R zuher5/YTRust`.
 
+## Tanda tangan APK
+
+APK ditandatangani keystore fork lewat 4 secret repo: `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Keystore
+asli disimpan di luar repo (`~/keys/ytrust-release.jks`) dan tidak bisa diunduh
+lagi dari GitHub. Detail + cara membuat ulang: `docs/fork-mobile.md`.
+
 ## Keadaan repo
 
-- **`mobile/android/` sengaja identik dengan upstream.** Fork tidak lagi
-  mengembangkan app Android; jangan menambah fitur/tema/perbaikan Slint/Java di
-  sana. Kerja Android lama ada di branch `archive/android-1.0.5`
-  (`docs/fork-mobile.md`).
-- `mobile/` adalah workspace terpisah, jadi build desktop tidak terpengaruh.
+- **`Android/StreamTube-Android/` sengaja identik dengan upstream** (Kotlin/Gradle).
+  Fork hanya menandatangani dan merilis APK-nya; jangan menambah fitur di sana.
+  `mobile/` sudah dihapus upstream; kerja Android lama fork ada di branch
+  `archive/android-1.0.5` (`docs/fork-mobile.md`).
+- Rilis sekarang berisi tiga berkas: ZIP portable, `setup.exe`, dan
+  `StreamTube-Android-<versi>.apk` (nama mengikuti upstream).
 
 ## Aturan fork
 
