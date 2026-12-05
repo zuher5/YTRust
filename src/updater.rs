@@ -197,8 +197,17 @@ pub fn check_now(manual: bool, cx: &mut App) {
     .detach();
 }
 
-/// Startup check, a few seconds after launch.
+/// Startup check, a few seconds after launch. Also cleans up any previously
+/// downloaded installer if `delete_installer_after_update` is enabled.
 pub fn check_on_startup(cx: &mut App) {
+    if store::settings_snapshot().delete_installer_after_update {
+        let dir = store::data_dir().join("update");
+        if dir.exists() {
+            std::thread::spawn(move || {
+                let _ = std::fs::remove_dir_all(&dir);
+            });
+        }
+    }
     if !store::settings_snapshot().check_updates {
         return;
     }
@@ -354,11 +363,11 @@ mod tests {
         assert!(!is_newer("v0.1.0-alpha", "0.1.0-alpha"));
         assert!(!is_newer("v0.1.0-alpha", "0.1.0"));
         // the fork's own tags: v<upstream patch + 1>-ytrust
-        assert!(is_newer("v1.0.5-ytrust", "1.0.4-ytrust"));
-        assert!(!is_newer("v1.0.4-ytrust", "1.0.4-ytrust"));
-        assert!(!is_newer("v1.0.3-ytrust", "1.0.4-ytrust"));
+        assert!(is_newer("v1.0.8-ytrust", "1.0.7-ytrust"));
+        assert!(!is_newer("v1.0.7-ytrust", "1.0.7-ytrust"));
+        assert!(!is_newer("v1.0.6-ytrust", "1.0.7-ytrust"));
         // an upstream release never outranks the fork build it is based on
-        assert!(!is_newer("v1.0.3", "1.0.4-ytrust"));
+        assert!(!is_newer("v1.0.5", "1.0.7-ytrust"));
     }
 
     #[test]
@@ -367,15 +376,15 @@ mod tests {
         let asset = |name: &str, url: &str| {
             serde_json::json!({ "name": name, "browser_download_url": url, "size": 5, "digest": format!("sha256:{}", "AB".repeat(32)) })
         };
-        let good = format!("YTRust-1.0.4-{ext}");
-        let ok = pick_asset(&[asset(&good, &format!("https://github.com/{}/releases/download/v1.0.4-ytrust/{good}", super::REPO))]).unwrap();
+        let good = format!("YTRust-1.0.7-{ext}");
+        let ok = pick_asset(&[asset(&good, &format!("https://github.com/{}/releases/download/v1.0.0/{good}", super::REPO))]).unwrap();
         assert_eq!(ok.sha256.as_deref(), Some("ab".repeat(32).as_str()));
         // another repository, or a name that is a path
         assert!(pick_asset(&[asset(&good, &format!("https://github.com/someone/else/releases/download/v1.0.0/{good}"))]).is_none());
         assert!(pick_asset(&[asset(&format!("..\\{good}"), &format!("https://github.com/{}/releases/download/v1.0.0/x", super::REPO))]).is_none());
         // upstream Stream Tube releases are never installed over the fork
         for upstream in ["Avaneesh-Inamdar/Stream-Tube-Desktop", "StreamTubeProject/Stream-Tube-Desktop"] {
-            assert!(pick_asset(&[asset(&good, &format!("https://github.com/{upstream}/releases/download/v1.0.0/{good}"))]).is_none());
+            assert!(pick_asset(&[asset(&good, &format!("https://github.com/{upstream}/releases/download/v1.0.5/{good}"))]).is_none());
         }
         // names that only start the same as the fork's repo
         assert!(pick_asset(&[asset(&good, &format!("https://github.com/zuher5/YTRust-fork/releases/download/v1.0.0/{good}"))]).is_none());

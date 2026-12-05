@@ -33,14 +33,15 @@ YTRust only changes what you see; the engine is still Stream Tube's:
 - Everything else — playback, sign-in, SponsorBlock/DeArrow/RYD, the database,
   `STREAMTUBE_*` variables, the `streamtube://` links and the `streamtube.db` file —
   is untouched, so upstream fixes can be merged in without redoing the UI work.
-- Only Windows is built here: a portable ZIP and an Inno Setup installer, from
-  GitHub Actions. Linux and macOS builds stay with upstream.
-- There is no Android build. `mobile/android/` is left exactly as upstream has it
-  (the fork's own Android work is archived on the `archive/android-1.0.5` branch);
-  see `docs/fork-mobile.md`.
+- Windows and Android are built here, from GitHub Actions: a portable ZIP, an
+  Inno Setup installer, and the signed APK. Linux and macOS builds stay with
+  upstream.
+- `Android/StreamTube-Android/` is upstream's Android app, used as-is; the fork
+  only signs its APK with the fork's own keystore. The fork's older Android work
+  is archived on the `archive/android-1.0.5` branch (see `docs/fork-mobile.md`).
 
-Versions follow upstream with a `+1` patch and a suffix: `1.0.4-ytrust` is built
-on Stream Tube 1.0.3, and a fork-only fix on top of that becomes `1.0.6-ytrust`.
+Versions follow upstream with a `+1` patch and a suffix: `1.0.7-ytrust` is built
+on Stream Tube 1.0.5, and a fork-only fix on top of that becomes `1.0.8-ytrust`.
 The in-app updater reads releases from this repository only, so it never installs
 an upstream Stream Tube build over YTRust.
 
@@ -210,7 +211,7 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify YTRust-1.0.6-setup.exe --repo zuher5/YTRust
+gh attestation verify YTRust-1.0.7-setup.exe --repo zuher5/YTRust
 ```
 
 Check a download against those before running it. The in-app updater also checks
@@ -242,11 +243,11 @@ else, copy `libmpv-2.dll` next to it.
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.6 installer\streamtube.iss
+ISCC.exe /DAppVersion=1.0.7 installer\streamtube.iss
 ```
 
 It lands in `dist\` as `YTRust-<version>-setup.exe`. If you add a suffix to the
-version in `Cargo.toml` (`1.0.6-ytrust`), pass only the numeric part to Inno Setup,
+version in `Cargo.toml` (`1.0.7-ytrust`), pass only the numeric part to Inno Setup,
 which needs a plain version number.
 
 ## Where things are stored
