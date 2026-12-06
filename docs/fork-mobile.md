@@ -32,7 +32,9 @@ upstream, mis. `1.2.0`, dan tidak ikut skema `-ytrust` supaya perbandingan versi
 di updater HP tetap sederhana).
 
 Riwayat lengkap merge upstream Android 1.2.0 ada di
-[`fork-update-1.0.8.md`](fork-update-1.0.8.md).
+[`fork-update-1.0.8.md`](fork-update-1.0.8.md); adopsi Android upstream di
+[`fork-update-1.0.7.md`](fork-update-1.0.7.md); indeks semua rilis di
+[`fork-updates.md`](fork-updates.md).
 
 ### Rebrand fork (1.0.8-ytrust)
 
