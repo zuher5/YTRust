@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Search
@@ -40,26 +38,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.streamtube.app.R
 import com.streamtube.app.ui.LocalActions
 import kotlinx.coroutines.launch
@@ -114,24 +104,8 @@ fun HideOnScrollScaffold(
 
 @Composable
 fun AppLogo(modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFFF5A5F), Color(0xFFF0307E), Color(0xFF7A3CF5)))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(painterResource(R.drawable.ic_logo_mark), null, Modifier.size(20.dp), colorFilter = ColorFilter.tint(Color.White))
-        }
-        Spacer(Modifier.width(6.dp))
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append("Stream ") }
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("Tube") }
-            },
-            fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp,
-            color = MaterialTheme.colorScheme.onSurface, maxLines = 1,
-        )
-    }
+    // YTRust: the official YouTube mark only. No "Stream Tube" wordmark in the header.
+    Image(painterResource(R.drawable.ic_brand_mark), null, modifier.size(32.dp))
 }
 
 /** Top bar of the four main tabs: logo, search and settings. */

@@ -4,10 +4,11 @@
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
-    <!-- Shown from launch until MainActivity swaps in the app theme: a brand plate
-         with the mark, so no black frame appears before the first composition. -->
+    <!-- Shown from launch until MainActivity swaps in the app theme. The plate
+         follows the system theme through @color/splash_background. -->
     <style name="Theme.StreamTube.Splash" parent="Theme.StreamTube">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>

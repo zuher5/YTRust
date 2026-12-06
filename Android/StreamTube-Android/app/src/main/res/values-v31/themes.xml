@@ -4,11 +4,12 @@
         <item name="android:windowBackground">@color/window_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
-    <!-- Android 12+ draws the splash itself. The icon is a plain vector
-         (@drawable/ic_splash_logo) instead of the adaptive launcher icon: the
-         adaptive icon gets masked, scaled and can end up looking flipped. -->
+    <!-- Android 12+ draws the splash itself. Icon is a plain vector (no adaptive
+         mask, so it cannot be cropped or flipped) and the plate comes from
+         @color/splash_background: white in light mode, #0F0F0F in dark mode. -->
     <style name="Theme.StreamTube.Splash" parent="Theme.StreamTube">
         <item name="android:windowSplashScreenBackground">@color/splash_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>

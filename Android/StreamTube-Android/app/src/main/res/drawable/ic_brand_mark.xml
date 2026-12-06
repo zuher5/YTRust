@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Header mark: the official YouTube icon, no plate and no wordmark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:pathData="M5,5h14a4,4 0 0 1 4,4v6a4,4 0 0 1 -4,4h-14a4,4 0 0 1 -4,-4v-6a4,4 0 0 1 4,-4z"
+        android:fillColor="#FFFF0000" />
+    <path android:pathData="M10,9L16,12L10,15Z" android:fillColor="#FFFFFFFF" />
+</vector>
