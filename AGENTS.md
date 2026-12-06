@@ -125,6 +125,8 @@ lagi dari GitHub. Detail + cara membuat ulang: `docs/fork-mobile.md`.
   Fork hanya menandatangani dan merilis APK-nya; jangan menambah fitur di sana.
   `mobile/` sudah dihapus upstream; kerja Android lama fork ada di branch
   `archive/android-1.0.5` (`docs/fork-mobile.md`).
+  Rincian pembagian update desktop vs Android per rilis ada di
+  `docs/fork-update-1.0.8.md`.
 
 Rebrand Android (dari fork, bukan upstream): `app_name`/teks UI = YTRust, ikon
 launcher = ikon YouTube resmi, splash memakai `@drawable/ic_splash_logo` (vector

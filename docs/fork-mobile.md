@@ -31,6 +31,9 @@ Nama APK: `YTRust-Android-<versionName>.apk` (`versionName` tetap milik
 upstream, mis. `1.2.0`, dan tidak ikut skema `-ytrust` supaya perbandingan versi
 di updater HP tetap sederhana).
 
+Riwayat lengkap merge upstream Android 1.2.0 ada di
+[`fork-update-1.0.8.md`](fork-update-1.0.8.md).
+
 ### Rebrand fork (1.0.8-ytrust)
 
 | Bagian | Sebelum | Sesudah |
