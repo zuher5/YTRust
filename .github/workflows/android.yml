@@ -54,7 +54,7 @@ jobs:
           version=$(grep -m1 'versionName' app/build.gradle.kts | cut -d'"' -f2)
           mkdir -p ../../dist
           apk=$(find app/build/outputs/apk/release -name "*.apk" | head -n1)
-          cp "$apk" "../../dist/StreamTube-Android-${version}.apk"
+          cp "$apk" "../../dist/YTRust-Android-${version}.apk"
           ls -lh "../../dist/"
 
       - name: Verify APK signature
@@ -67,5 +67,5 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           name: streamtube-android
-          path: dist/StreamTube-Android-*.apk
+          path: dist/YTRust-Android-*.apk
           if-no-files-found: error

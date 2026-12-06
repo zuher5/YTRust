@@ -266,8 +266,10 @@ class AppUpdater(
     }
 
     companion object {
-        private const val REPO = "Avaneesh-Inamdar/Stream-Tube-Desktop"
-        private val ALLOWED_REPOS = listOf(REPO, "StreamTubeProject/Stream-Tube-Desktop")
+        // This fork releases its own signed APK; an upstream Stream Tube build would
+        // replace YTRust with a different app signature, so only this repo is trusted.
+        private const val REPO = "zuher5/YTRust"
+        private val ALLOWED_REPOS = listOf(REPO)
 
         internal fun extractApkVersion(fileName: String): String? {
             val stem = fileName.removeSuffix(".apk").removeSuffix(".APK")

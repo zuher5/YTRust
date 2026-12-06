@@ -418,7 +418,7 @@ private fun AppUpdateDialog(
         text = {
             Column {
                 if (release != null) {
-                    Text("Stream Tube ${release.version} is available.", style = MaterialTheme.typography.bodyMedium)
+                    Text("YTRust ${release.version} is available.", style = MaterialTheme.typography.bodyMedium)
                     if (release.notes.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
                         Text(

@@ -5,4 +5,10 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+
+    <!-- Shown from launch until MainActivity swaps in the app theme: a brand plate
+         with the mark, so no black frame appears before the first composition. -->
+    <style name="Theme.StreamTube.Splash" parent="Theme.StreamTube">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
 </resources>

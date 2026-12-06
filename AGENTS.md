@@ -125,8 +125,16 @@ lagi dari GitHub. Detail + cara membuat ulang: `docs/fork-mobile.md`.
   Fork hanya menandatangani dan merilis APK-nya; jangan menambah fitur di sana.
   `mobile/` sudah dihapus upstream; kerja Android lama fork ada di branch
   `archive/android-1.0.5` (`docs/fork-mobile.md`).
-- Rilis sekarang berisi tiga berkas: ZIP portable, `setup.exe`, dan
-  `StreamTube-Android-<versi>.apk` (nama mengikuti upstream).
+
+Rebrand Android (dari fork, bukan upstream): `app_name`/teks UI = YTRust, ikon
+launcher = ikon YouTube resmi, splash memakai `@drawable/ic_splash_logo` (vector
+polos, bukan adaptive icon) di atas `@color/splash_background` putih, dan
+`AppUpdater` membaca `zuher5/YTRust` saja. `applicationId`
+(`com.streamtube.app`), path unduhan, dan nama internal lain sengaja tidak
+diubah — sama seperti desktop yang mempertahankan `streamtube.db`.
+- Rilis berisi tiga berkas: ZIP portable, `setup.exe`, dan
+  `YTRust-Android-<versi>.apk` (versi = `versionName` upstream; berkasnya
+  aplikasi upstream yang di-rebrand sesuai fork).
 
 ## Aturan fork
 

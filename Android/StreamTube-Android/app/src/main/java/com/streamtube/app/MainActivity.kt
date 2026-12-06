@@ -50,8 +50,11 @@ class MainActivity : ComponentActivity(), ActivityHooks {
     override val isInPictureInPicture: Boolean get() = pip
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // The activity starts on Theme.StreamTube.Splash; let the platform draw that
+        // first (no black window), then switch to the real theme before the UI runs.
         super.onCreate(savedInstanceState)
+        setTheme(R.style.Theme_StreamTube)
+        enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             StreamTubeRoot(container, this, links, openPlayer, openDownloads)

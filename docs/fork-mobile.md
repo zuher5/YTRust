@@ -22,14 +22,34 @@ Hanya hal-hal yang menyangkut tanda tangan dan branding rilis:
 
 | Berkas | Perubahan fork |
 | --- | --- |
-| `Android/StreamTube-Android/**` | **tidak ada** — identik dengan upstream |
+| `Android/StreamTube-Android/**` | rebrand fork, lihat di bawah (kode fitur tetap upstream) |
 | `.github/workflows/android.yml` | action dibump ke major Node 24 (checkout@v7, setup-java@v6, setup-android@v4, setup-gradle@v6, upload-artifact@v7); logika sama |
 | `.github/workflows/android-release.yml` | idem untuk checkout/download-artifact |
 | `.github/workflows/release.yml` | job `android` upstream dipakai, `publish.needs = [check, windows, android]` |
 
-Nama APK tetap `StreamTube-Android-<versionName>.apk` (versinya dari
-`app/build.gradle.kts`, milik upstream), karena berkas itu memang aplikasi
-upstream. Branding YTRust tetap hanya di aplikasi desktop.
+Nama APK: `YTRust-Android-<versionName>.apk` (`versionName` tetap milik
+upstream, mis. `1.2.0`, dan tidak ikut skema `-ytrust` supaya perbandingan versi
+di updater HP tetap sederhana).
+
+### Rebrand fork (1.0.8-ytrust)
+
+| Bagian | Sebelum | Sesudah |
+| --- | --- | --- |
+| `app_name` + teks UI | Stream Tube | YTRust |
+| Ikon launcher | gradien ungu/merah upstream | ikon YouTube resmi (merah + segitiga putih), monochrome sama |
+| Splash | adaptive icon di atas `window_background` gelap | `@drawable/ic_splash_logo` (vector polos) di atas `@color/splash_background` putih, light & night |
+| `AppUpdater.REPO` | `Avaneesh-Inamdar/Stream-Tube-Desktop` | `zuher5/YTRust` (satu-satunya repo yang diterima) |
+
+Tidak diubah: `applicationId` (`com.streamtube.app`), folder unduhan
+`Download/Stream Tube`, nama DB, dan `User-Agent` — sama seperti desktop yang
+mempertahankan `streamtube.db`/`STREAMTUBE_*`. Mengganti `applicationId` berarti
+aplikasi berbeda: data pengguna hilang dan update tidak bisa menimpa.
+
+Splash: `MainActivity` memakai `Theme.StreamTube.Splash` di manifest, memanggil
+`super.onCreate()`, baru `setTheme(R.style.Theme_StreamTube)` lalu
+`enableEdgeToEdge()`. Urutan itu yang menghapus frame hitam (sebelumnya
+`enableEdgeToEdge()` jalan sebelum `super.onCreate()`, dan latar mode gelapnya
+`#0F0F0F`).
 
 ## Keystore rilis
 
