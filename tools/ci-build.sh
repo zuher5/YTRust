@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Build/verify YTRust on GitHub runners instead of this machine.
 #
-#   tools/ci-build.sh                 # compile + test the current HEAD
-#   tools/ci-build.sh --package       # also build the portable ZIP + setup.exe
-#   tools/ci-build.sh --download DIR  # put the artifacts in DIR (default ~/dist)
+#   tools/ci-build.sh                         # compile + test the current HEAD
+#   tools/ci-build.sh --package               # also build the portable ZIP + setup.exe
+#   tools/ci-build.sh --workflow android.yml  # verify the Android build instead
+#   tools/ci-build.sh --download DIR          # put the artifacts in DIR (default ~/dist)
 #
 # The working tree is pushed to the throwaway branch ci/check, so no local
 # cargo/rustc ever runs and ~10 GB of target/ never lands on this disk.
@@ -18,8 +19,10 @@ DEST="$HOME/dist"
 while [ $# -gt 0 ]; do
   case "$1" in
     --package) PACKAGE=true; shift ;;
+    --workflow) WORKFLOW="${2:?--workflow needs a file such as android.yml}"; shift 2 ;;
+    --branch) BRANCH="${2:?--branch needs a branch name}"; shift 2 ;;
     --download) DEST="${2:?--download needs a directory}"; shift 2 ;;
-    -h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -38,7 +41,12 @@ git push --force origin "HEAD:refs/heads/$BRANCH"
 echo "==> dispatching $WORKFLOW (package=$PACKAGE)"
 # runs queued before this point belong to earlier dispatches, not to us
 START=$(date -u +%s)
-gh workflow run "$WORKFLOW" --ref "$BRANCH" -R "$REPO" -f package="$PACKAGE"
+# only windows.yml takes the package input; android.yml has no inputs at all
+if [ "$WORKFLOW" = "windows.yml" ]; then
+  gh workflow run "$WORKFLOW" --ref "$BRANCH" -R "$REPO" -f package="$PACKAGE"
+else
+  gh workflow run "$WORKFLOW" --ref "$BRANCH" -R "$REPO"
+fi
 
 for _ in $(seq 1 40); do
   RUN=$(gh run list -w "$WORKFLOW" -b "$BRANCH" -L 20 --json databaseId,createdAt -R "$REPO" \
@@ -52,10 +60,12 @@ done
 echo "==> watching run $RUN (about 8-10 minutes)"
 gh run watch "$RUN" -R "$REPO" --exit-status
 
-if [ "$PACKAGE" = true ]; then
+# artifact name per workflow (windows: windows-x64, android: streamtube-android)
+if [ "$PACKAGE" = true ] || [ "$WORKFLOW" = "android.yml" ]; then
+  if [ "$WORKFLOW" = "android.yml" ]; then ARTIFACT="streamtube-android"; else ARTIFACT="windows-x64"; fi
   mkdir -p "$DEST"
-  echo "==> downloading windows-x64 to $DEST"
-  gh run download "$RUN" -n windows-x64 -D "$DEST" -R "$REPO"
+  echo "==> downloading $ARTIFACT to $DEST"
+  gh run download "$RUN" -n "$ARTIFACT" -D "$DEST" -R "$REPO"
   ls -lh "$DEST"
 fi
 

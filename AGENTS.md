@@ -4,6 +4,20 @@ Fork dari [Stream Tube](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop)
 (Rust + GPUI). Fokus fork: branding YTRust, UI bergaya NewPipe, dan updater yang
 membaca repo ini. Desktop ada di `src/`, `installer/`, `packaging/`.
 
+## Pemicu: "update upstream"
+
+Kalau pengguna menulis "update upstream" (atau "siap update upstream", "cek
+upstream baru", "merge upstream"), itu **bukan** permintaan diskusi: langsung
+buka **[`docs/runbook-update-upstream.md`](docs/runbook-update-upstream.md)** dan
+kerjakan langkah 0–6 di sana sampai rilis terbit. Runbook itu memuat perintah
+lengkap (preflight, merge, konflik rutin, bump versi, verifikasi CI, tag, publikasi,
+laporan) plus kapan boleh/haram bertanya. Jangan mengarang urutan sendiri.
+
+Ringkas isi runbook: preflight → tentukan sisi yang berubah (desktop / Android /
+dokumen saja) → `git merge upstream/main` → naikkan versi `<patch upstream + 1>-ytrust`
+→ verifikasi lewat GitHub Actions di branch `ci/check` → tag → publikasikan draft.
+
+
 ## Build hanya di GitHub — jangan build di mesin ini
 
 Sandbox ini 4 vCPU / 7,8 GB RAM / `/data` 20 GB. Satu `cargo check` +
@@ -47,6 +61,9 @@ gh run cancel <run-id> -R zuher5/YTRust
 Build Android juga hanya di GitHub (tidak ada Android SDK/NDK di sandbox):
 
 ```bash
+tools/ci-build.sh --workflow android.yml          # bungkus: push, dispatch, tunggu, unduh APK
+
+# atau manual:
 gh workflow run android.yml --ref ci/check -R zuher5/YTRust
 gh run watch $(gh run list -w Android -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
 ```
@@ -89,21 +106,22 @@ sudah dihapus dari runner (23 Sep 2026) dan memunculkan annotation deprecation.
 
 ## Rilis
 
-Rilis hanya untuk Windows: ZIP portable + installer Inno, dibuat
-`.github/workflows/release.yml` (jobs: `check`, `windows`, `publish`). Tidak ada
-job Linux/macOS/Android dan tidak ada APK.
+Rilis berisi desktop Windows (ZIP portable + installer Inno) dan APK Android,
+dibuat `.github/workflows/release.yml` (jobs: `check`, `windows`, `android`,
+`publish`, dengan `publish.needs: [check, windows, android]`). Tidak ada job
+Linux/macOS.
 
 ```bash
 # 1. naikkan versi di Cargo.toml dan installer/streamtube.iss (bagian numerik);
 #    APK memakai versionName upstream di Android/StreamTube-Android/app/build.gradle.kts
 # 2. commit, lalu tag harus sama dengan "v" + versi Cargo.toml
-git tag -a v1.0.7-ytrust -m "YTRust 1.0.7-ytrust"
-git push origin main && git push origin v1.0.7-ytrust
+git tag -a v1.0.9-ytrust -m "YTRust 1.0.9-ytrust"
+git push origin main && git push origin v1.0.9-ytrust
 # 3. pantau, lalu publikasikan draft (urutan ini penting)
 gh run watch $(gh run list -w release.yml -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
-gh release edit v1.0.7-ytrust -R zuher5/YTRust --draft=false
-gh release edit v1.0.7-ytrust -R zuher5/YTRust --prerelease=false
-gh release edit v1.0.7-ytrust -R zuher5/YTRust --latest
+gh release edit v1.0.9-ytrust -R zuher5/YTRust --draft=false
+gh release edit v1.0.9-ytrust -R zuher5/YTRust --prerelease=false
+gh release edit v1.0.9-ytrust -R zuher5/YTRust --latest
 ```
 
 `--latest` **menolak** rilis yang masih draft/prerelease (HTTP 422), jadi dua
@@ -121,8 +139,10 @@ lagi dari GitHub. Detail + cara membuat ulang: `docs/fork-mobile.md`.
 
 ## Keadaan repo
 
-- **`Android/StreamTube-Android/` sengaja identik dengan upstream** (Kotlin/Gradle).
-  Fork hanya menandatangani dan merilis APK-nya; jangan menambah fitur di sana.
+- **`Android/StreamTube-Android/` = kode upstream + patch branding fork** (Kotlin/Gradle).
+  Jangan menambah fitur di sana: setiap merge upstream harus tetap bersih, jadi
+  patch fork dibatasi pada `res/` (ikon, splash, tema, `strings.xml`),
+  `AndroidManifest.xml`, `MainActivity.kt`, `AppUpdater.kt`, dan teks UI.
   `mobile/` sudah dihapus upstream; kerja Android lama fork ada di branch
   `archive/android-1.0.5` (`docs/fork-mobile.md`).
   Rincian pembagian update desktop vs Android per rilis ada di
@@ -155,7 +175,22 @@ diubah — sama seperti desktop yang mempertahankan `streamtube.db`.
 
 ## Dokumen
 
-- `docs/fork-mobile.md` — kenapa mobile kembali ke upstream dan cara membaliknya
-- `docs/fork-update-1.0.4.md` — catatan merge upstream 1.0.3 + updater fork
+- **`docs/runbook-update-upstream.md`** — prosedur "update upstream" (baca ini dulu)
+- `docs/fork-updates.md` — indeks riwayat update upstream (1.0.3 → sekarang)
+- `docs/fork-mobile.md` — Android: adopsi upstream, rebrand, splash, keystore
+- `docs/fork-update-1.0.5.md` — updater dipaku ke repo fork + mobile kembali ke upstream
+- `docs/fork-update-1.0.7.md` — merge upstream 1.0.5 + adopsi APK Android
+- `docs/fork-update-1.0.8.md` — merge Android 1.2.0 + rebrand & splash
+- `docs/fork-update-1.0.4.md` — catatan merge upstream 1.0.3 (dan 1.0.3 di `-1.0.3.md`)
 - `docs/fork-build-windows-zip.md` — isi ZIP/installer Windows
 - `docs/fork-ytrust.md` — ringkasan rebrand
+
+## Aturan kerja agen
+
+1. Permintaan singkat pengguna ("update upstream", "rilis", "cek CI") dipetakan ke
+   runbook di atas — jangan tanya ulang hal yang sudah tertulis di sana.
+2. Jangan pernah bertanya untuk hal rutin (naik versi, konflik README/lock/updater,
+   tes flaky); bertanya hanya untuk keputusan yang mengubah produk (lihat tabel
+   "Tanya pengguna" di runbook).
+3. Setiap rilis diakhiri dengan memperbarui `docs/fork-updates.md` + satu dokumen
+   `docs/fork-update-<versi>.md`, supaya sesi berikutnya tidak perlu menebak.

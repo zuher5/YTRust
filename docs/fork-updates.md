@@ -1,6 +1,10 @@
 # Riwayat update upstream di fork YTRust
 
-Satu baris per rilis, dengan dokumen rinciannya. Skema versi fork:
+Satu baris per rilis, dengan dokumen rinciannya.
+
+**Kalau pengguna bilang "update upstream":** jangan mulai dari dokumen ini —
+buka [`runbook-update-upstream.md`](runbook-update-upstream.md) dan kerjakan
+langkah 0–6 di sana; dokumen ini dipakai sebagai riwayat dan skema versi. Skema versi fork:
 `<patch upstream + 1>-ytrust` (desktop); Android memakai `versionName` upstream.
 
 | Rilis | Basis upstream | Isi utama | Dokumen |
