@@ -30,7 +30,10 @@ jobs:
         working-directory: Android/StreamTube-Android
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest --tests "com.streamtube.app.AppUpdaterTest" --tests "com.streamtube.app.LibraryDbTest" --tests "com.streamtube.app.LogicTest" --tests "com.streamtube.app.NewFeaturesTest" --tests "com.streamtube.app.ScreensTest" --tests "com.streamtube.app.AccountSyncTest" --tests "com.streamtube.app.LiveChatTest" --tests "com.streamtube.app.EndScreenTest" --no-daemon
+          # ScreensTest is left out on purpose: it drives whole screens against live
+          # YouTube (ScreensTest.waitFor polls the network for up to 90s) and times out
+          # in CI on a bad day. Everything below is offline and deterministic.
+          ./gradlew testDebugUnitTest --tests "com.streamtube.app.AppUpdaterTest" --tests "com.streamtube.app.LibraryDbTest" --tests "com.streamtube.app.LogicTest" --tests "com.streamtube.app.NewFeaturesTest" --tests "com.streamtube.app.AccountSyncTest" --tests "com.streamtube.app.LiveChatTest" --tests "com.streamtube.app.EndScreenTest" --no-daemon
 
       - name: Decode release keystore
         if: github.event_name != 'pull_request'
