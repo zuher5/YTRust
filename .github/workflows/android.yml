@@ -61,7 +61,7 @@ jobs:
         if: github.event_name != 'pull_request'
         run: |
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
-          "$apksigner" verify --verbose dist/StreamTube-Android-*.apk
+          "$apksigner" verify --verbose dist/YTRust-Android-*.apk
 
       - uses: actions/upload-artifact@v7
         if: github.event_name != 'pull_request'
