@@ -48,7 +48,8 @@ nomor versinya (`Cargo.toml`, `Cargo.lock`, `installer/streamtube.iss`).
 | --- | --- | --- |
 | `app_name` + teks UI | Stream Tube | YTRust (`strings.xml`, `SettingsScreen`, `AccountScreen`, dialog update, OPML) |
 | Ikon launcher | gradien ungu/merah upstream | ikon YouTube resmi (`assets/youtube.svg` di desktop), termasuk `ic_launcher_monochrome` |
-| Splash | adaptive icon di atas `window_background` (night `#0F0F0F`) | `@drawable/ic_splash_logo`: vector polos 288dp di atas `@color/splash_background` putih, light **dan** night |
+| Splash | adaptive icon di atas `window_background` (night `#0F0F0F`) | `@drawable/ic_splash_logo`: vector polos 288dp di atas `@color/splash_background` (lihat revisi di bawah) |
+| Header tab | wordmark "Stream Tube" + kotak gradien | ikon YouTube saja, tanpa teks |
 | Splash pra-Android 12 | tidak ada | `@drawable/launch_background` (layer-list) |
 | Tema activity | `Theme.StreamTube` | `Theme.StreamTube.Splash`, lalu `setTheme(R.style.Theme_StreamTube)` |
 | Updater | `Avaneesh-Inamdar/Stream-Tube-Desktop` | `zuher5/YTRust` (satu-satunya repo yang diterima) |
@@ -122,3 +123,22 @@ terkompilasi `aapt` di CI, dan hasil render vektornya benar.
   diunduh ulang dari GitHub — kalau hilang, pengguna harus mencopot APK lagi.
 - Jangan menyentuh `.github/workflows/android-release.yml` milik upstream (dipicu
   tag `android-v*`, tidak dipakai fork); rilis fork lewat `release.yml`.
+
+## Revisi 2026-12-06 — aset rilis ditimpa (versi tetap 1.2.0)
+
+Permintaan: header "Stream Tube" di aplikasi masih terlihat dan splash harus ikut
+tema terang/gelap. Versi tidak dinaikkan; aset `v1.0.8-ytrust` **ditimpa**.
+
+| Perubahan | Berkas | Bukti di APK |
+| --- | --- | --- |
+| Wordmark header dihapus | `ui/components/Scaffolds.kt` (`AppLogo`), `drawable/ic_brand_mark.xml` baru, `ic_logo_mark.xml` dihapus | `classes*.dex` tidak lagi memuat literal `"Stream "` / `"Tube"` |
+| Splash ikut tema | `values-night/colors.xml` (`#FF0F0F0F`), `values-night/themes.xml`, `values-night-v31/themes.xml` | `aapt dump resources`: `color/splash_background` punya dua konfigurasi `0xffffffff` dan `0xff0f0f0f`; `style/Theme.StreamTube.Splash` ada di `night-v31` |
+| Build | CI run 47656050302 (Android, hijau) | APK baru 5.192.921 B |
+
+Aset rilis: `YTRust-Android-1.2.0.apk` ditimpa (`gh release upload --clobber`) dan
+`SHA256SUMS.txt` diperbarui; checksum ketiga berkas diverifikasi ulang setelah unduh
+(`sha256sum -c`: 3/3 OK).
+
+Konsekuensi: karena `versionName` tetap `1.2.0`, pengguna yang sudah memasang APK
+lama **tidak** mendapat tawaran update dari dalam aplikasi; mereka perlu memasang
+ulang manual (atau tunggu rilis fork berikutnya yang menaikkan `versionName`).

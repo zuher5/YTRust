@@ -149,8 +149,10 @@ lagi dari GitHub. Detail + cara membuat ulang: `docs/fork-mobile.md`.
   `docs/fork-update-1.0.8.md`; daftar lengkap riwayat: `docs/fork-updates.md`.
 
 Rebrand Android (dari fork, bukan upstream): `app_name`/teks UI = YTRust, ikon
-launcher = ikon YouTube resmi, splash memakai `@drawable/ic_splash_logo` (vector
-polos, bukan adaptive icon) di atas `@color/splash_background` putih, dan
+launcher = ikon YouTube resmi, header tab tanpa wordmark "Stream Tube" (hanya
+`@drawable/ic_brand_mark`), splash memakai `@drawable/ic_splash_logo` (vector
+polos, bukan adaptive icon) di atas `@color/splash_background` yang mengikuti tema
+(terang `#FFFFFFFF`, gelap `#FF0F0F0F`), dan
 `AppUpdater` membaca `zuher5/YTRust` saja. `applicationId`
 (`com.streamtube.app`), path unduhan, dan nama internal lain sengaja tidak
 diubah — sama seperti desktop yang mempertahankan `streamtube.db`.

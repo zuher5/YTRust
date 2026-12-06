@@ -39,7 +39,7 @@ grep -rn "Stream Tube" res/ java/ | grep -v streamtube
 # 2. splash putih di light DAN night — dua baris, keduanya #FFFFFFFF
 grep -n "splash_background" res/values/colors.xml res/values-night/colors.xml
 # 3. ikon splash = vector polos + tema splash terdaftar di v31 dan values
-grep -n "windowSplashScreenAnimatedIcon\|Theme.StreamTube.Splash" res/values-v31/themes.xml res/values/themes.xml
+grep -n "windowSplashScreenAnimatedIcon\|Theme.StreamTube.Splash" res/values-v31/themes.xml res/values/themes.xml res/values-night-v31/themes.xml res/values-night/themes.xml
 # 4. MainActivity memakai tema splash, lalu super.onCreate -> setTheme -> enableEdgeToEdge
 grep -n 'android:theme=' AndroidManifest.xml
 grep -n "super.onCreate\|setTheme\|enableEdgeToEdge" java/com/streamtube/app/MainActivity.kt
@@ -53,7 +53,9 @@ Hasil yang benar (per 1.0.8-ytrust):
 | Cek | Harus |
 | --- | --- |
 | teks lama | hanya `res/xml/file_paths.xml` (`Download/Stream Tube/`, `Stream Tube/`) |
-| `splash_background` | `#FFFFFFFF` di `values/` dan `values-night/` |
+| `splash_background` | `#FFFFFFFF` di `values/`, `#FF0F0F0F` di `values-night/` (splash ikut tema) |
+| header tab | `Scaffolds.kt` `AppLogo` hanya `Image(painterResource(R.drawable.ic_brand_mark)...)`; **tidak** ada `append("Stream ")`/`append("Tube")` |
+| tema malam | `values-night/themes.xml` dan `values-night-v31/themes.xml` ada, parent `Theme.Material.NoActionBar` |
 | tema splash | `Theme.StreamTube.Splash` ada di `values/themes.xml` + `values-v31/themes.xml`; `windowSplashScreenAnimatedIcon` = `@drawable/ic_splash_logo` |
 | manifest | `MainActivity` → `@style/Theme.StreamTube.Splash`; activity lain → `@style/Theme.StreamTube` |
 | `MainActivity.kt` | urutan baris: `super.onCreate` → `setTheme(R.style.Theme_StreamTube)` → `enableEdgeToEdge()` |
@@ -63,8 +65,9 @@ Kalau upstream menambah layar/teks baru, string "Stream Tube" yang muncul harus
 diganti "YTRust" (kecuali path internal: `Download/Stream Tube`, nama DB,
 `User-Agent`). Kalau upstream mengubah `res/values*/themes.xml`, `colors.xml`,
 atau `strings.xml`, ambil upstream dulu lalu terapkan ulang: `app_name` = YTRust,
-`splash_background` = `#FFFFFFFF` (light **dan** night), `Theme.StreamTube.Splash`
-ada di `values/` dan `values-v31/`.
+`splash_background` = `#FFFFFFFF` (terang) dan `#FF0F0F0F` (gelap),
+`Theme.StreamTube.Splash` ada di `values/`, `values-v31/`, `values-night/`, dan
+`values-night-v31/`, dan header `AppLogo` tidak memuat wordmark "Stream Tube".
 
 ---
 

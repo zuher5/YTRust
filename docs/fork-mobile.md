@@ -42,7 +42,8 @@ Riwayat lengkap merge upstream Android 1.2.0 ada di
 | --- | --- | --- |
 | `app_name` + teks UI | Stream Tube | YTRust |
 | Ikon launcher | gradien ungu/merah upstream | ikon YouTube resmi (merah + segitiga putih), monochrome sama |
-| Splash | adaptive icon di atas `window_background` gelap | `@drawable/ic_splash_logo` (vector polos) di atas `@color/splash_background` putih, light & night |
+| Splash | adaptive icon di atas `window_background` gelap | `@drawable/ic_splash_logo` (vector polos) di atas `@color/splash_background` yang mengikuti tema: `#FFFFFFFF` (terang) / `#FF0F0F0F` (gelap), dengan `values-night` + `values-night-v31` |
+| Header tab | wordmark "Stream Tube" + kotak gradien ungu | ikon YouTube saja (`@drawable/ic_brand_mark`), tanpa teks |
 | `AppUpdater.REPO` | `Avaneesh-Inamdar/Stream-Tube-Desktop` | `zuher5/YTRust` (satu-satunya repo yang diterima) |
 
 Tidak diubah: `applicationId` (`com.streamtube.app`), folder unduhan
