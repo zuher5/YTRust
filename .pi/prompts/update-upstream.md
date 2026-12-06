@@ -9,8 +9,8 @@ yang berubah (desktop / Android / dokumen saja), `git merge upstream/main` dan
 selesaikan konflik rutin sesuai tabel di runbook, naikkan versi desktop
 `<patch upstream + 1>-ytrust` + `installer/streamtube.iss`, perbarui
 `docs/fork-updates.md` dan buat `docs/fork-update-<versi>.md`, verifikasi lewat
-GitHub Actions (`tools/ci-build.sh` atau `--workflow android.yml`) di branch
-`ci/check` — **jangan build lokal** — lalu tag `v<versi>` dan publikasikan draft
+GitHub Actions di branch `ci/check` — **Windows dan Android** (`tools/ci-build.sh`
+untuk desktop, `tools/ci-build.sh --workflow android.yml` untuk APK) — **jangan build lokal** — lalu tag `v<versi>` dan publikasikan draft
 sesuai urutan `--draft=false` → `--prerelease=false` → `--latest`.
 
 Catatan tambahan dari pengguna: ${@:-tidak ada}
