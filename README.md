@@ -40,8 +40,10 @@ YTRust only changes what you see; the engine is still Stream Tube's:
   only signs its APK with the fork's own keystore. The fork's older Android work
   is archived on the `archive/android-1.0.5` branch (see `docs/fork-mobile.md`).
 
-Versions follow upstream with a `+1` patch and a suffix: `1.0.7-ytrust` is built
-on Stream Tube 1.0.5, and the fork's Android rebrand on top of that is `1.0.8-ytrust`.
+Versions follow upstream with a `+1` patch and a suffix: `1.0.9-ytrust` is built
+on Stream Tube 1.0.6 (Android 1.2.2). The fork's version never goes backwards, so
+when `<upstream patch + 1>` collides with an earlier fork tag the next number is
+used instead — the mapping per release is in `docs/fork-updates.md`.
 The in-app updater reads releases from this repository only, so it never installs
 an upstream Stream Tube build over YTRust.
 
@@ -211,7 +213,7 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify YTRust-1.0.8-setup.exe --repo zuher5/YTRust
+gh attestation verify YTRust-1.0.9-setup.exe --repo zuher5/YTRust
 ```
 
 Check a download against those before running it. The in-app updater also checks
@@ -243,11 +245,11 @@ else, copy `libmpv-2.dll` next to it.
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.8 installer\streamtube.iss
+ISCC.exe /DAppVersion=1.0.9 installer\streamtube.iss
 ```
 
 It lands in `dist\` as `YTRust-<version>-setup.exe`. If you add a suffix to the
-version in `Cargo.toml` (`1.0.8-ytrust`), pass only the numeric part to Inno Setup,
+version in `Cargo.toml` (`1.0.9-ytrust`), pass only the numeric part to Inno Setup,
 which needs a plain version number.
 
 ## Where things are stored
