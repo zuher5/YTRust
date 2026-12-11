@@ -115,13 +115,13 @@ Linux/macOS.
 # 1. naikkan versi di Cargo.toml dan installer/streamtube.iss (bagian numerik);
 #    APK memakai versionName upstream di Android/StreamTube-Android/app/build.gradle.kts
 # 2. commit, lalu tag harus sama dengan "v" + versi Cargo.toml
-git tag -a v1.0.9-ytrust -m "YTRust 1.0.9-ytrust"
-git push origin main && git push origin v1.0.9-ytrust
+git tag -a v1.0.10-ytrust -m "YTRust 1.0.10-ytrust"
+git push origin main && git push origin v1.0.10-ytrust
 # 3. pantau, lalu publikasikan draft (urutan ini penting)
 gh run watch $(gh run list -w release.yml -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
-gh release edit v1.0.9-ytrust -R zuher5/YTRust --draft=false
-gh release edit v1.0.9-ytrust -R zuher5/YTRust --prerelease=false
-gh release edit v1.0.9-ytrust -R zuher5/YTRust --latest
+gh release edit v1.0.10-ytrust -R zuher5/YTRust --draft=false
+gh release edit v1.0.10-ytrust -R zuher5/YTRust --prerelease=false
+gh release edit v1.0.10-ytrust -R zuher5/YTRust --latest
 ```
 
 `--latest` **menolak** rilis yang masih draft/prerelease (HTTP 422), jadi dua
