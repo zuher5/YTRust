@@ -1,7 +1,7 @@
 # Update ke upstream 1.0.7 (versi fork 1.0.11-ytrust)
 
-Status: sedang dikerjakan — merge di `main`, verifikasi lewat GitHub Actions,
-lalu dirilis sebagai `v1.0.11-ytrust`.
+Status: merge `56a9db4` di `main`, diverifikasi lewat GitHub Actions, dirilis sebagai
+`v1.0.11-ytrust`.
 
 ## Kenapa angkanya 1.0.11
 
