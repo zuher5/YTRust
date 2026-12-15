@@ -82,8 +82,8 @@ Auto-merge bersih tapi tetap diperiksa karena fork mempatch file yang sama:
 
 | Workflow | Run | Hasil |
 | --- | --- | --- |
-| `windows.yml` (`ci/check`) | — | — |
-| `android.yml` (`ci/check`) | — | — |
+| `windows.yml` (`ci/check`) | `49498345321` | success, 8m50s (`cargo build --release --locked` + `cargo test --release --locked`) |
+| `android.yml` (`ci/check`) | `49498370825` | success, 7m05s (unit test + `assembleRelease` + `apksigner verify`) |
 
 ## Artefak rilis yang diharapkan
 
