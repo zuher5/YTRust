@@ -8,7 +8,8 @@ langkah 0–6 di sana; dokumen ini dipakai sebagai riwayat dan skema versi. Skem
 `<patch upstream + 1>-ytrust` (desktop); Android memakai `versionName` upstream.
 Versi fork tidak boleh mundur: kalau `<patch + 1>` sudah terpakai, pakai nomor
 berikutnya yang lebih besar (contoh upstream 1.0.6 → fork `1.0.9-ytrust`, karena
-1.0.7 dan 1.0.8 sudah dirilis; rilis berikutnya menjadi `1.0.10-ytrust`).
+1.0.7 dan 1.0.8 sudah dirilis; rilis berikutnya menjadi `1.0.10-ytrust`; upstream
+1.0.7 → `1.0.8-ytrust` sudah terpakai, jadi dipakai `1.0.11-ytrust`).
 
 | Rilis | Basis upstream | Isi utama | Dokumen |
 | --- | --- | --- | --- |
@@ -20,6 +21,7 @@ berikutnya yang lebih besar (contoh upstream 1.0.6 → fork `1.0.9-ytrust`, kare
 | `1.0.8-ytrust` | Android 1.2.0 (`81c7122`) | rebrand Android (nama, ikon, splash), updater APK ke repo fork, nama `YTRust-Android-<v>.apk` | `fork-update-1.0.8.md` |
 | `1.0.9-ytrust` | 1.0.6 desktop + Android 1.2.2 (`6a661cb`) | mini player (desktop+Android), HLS/AV1, sign-in browser, rotation exit, system bar ikut tema; nomor 1.0.7/1.0.8 sudah terpakai jadi dipakai 1.0.9 | `fork-update-1.0.9.md` |
 | `1.0.10-ytrust` | 59 commit setelah 1.0.6 (`ba5f3e1`) | A-B repeat, ganti akun, skala antarmuka 50–150%, smooth scrolling, autoscroll klik-tengah, full-res rendering, unduhan MP4 lebih kecil, menu kartu channel, dedupe HLS, pembungkusan RTL, locale Polandia; Android: navigasi/settings Rusia + inline seekbar | `fork-update-1.0.10.md` |
+| `1.0.11-ytrust` | 1.0.7 + Android 1.2.3 (`0d2435f`) | slider kecepatan 0.25–2×, slider ukuran + perataan caption, caption bergaya (subrandr), auto-PiP saat minimize, PiP ingat ukuran/posisi + tombol expand, layar tetap menyala, rotasi video 90/180/270°, sembunyikan Home feed, Hide vs Not interested + Undo, locale Portugis (Brasil); Android: Not interested, fullscreen swipe, mini player swipe-down, watch history ke akun, live chat emoji; `1.0.8`/`1.0.9`/`1.0.10` sudah terpakai jadi dipakai 1.0.11 | `fork-update-1.0.11.md` |
 
 Urutan kerja setiap merge upstream (tidak berubah sejak 1.0.3):
 

@@ -40,9 +40,8 @@ YTRust only changes what you see; the engine is still Stream Tube's:
   only signs its APK with the fork's own keystore. The fork's older Android work
   is archived on the `archive/android-1.0.5` branch (see `docs/fork-mobile.md`).
 
-Versions follow upstream with a `+1` patch and a suffix: `1.0.10-ytrust` is built
-on Stream Tube 1.0.6 (Android 1.2.2), with the 59 upstream commits after that
-tag merged in. The fork's version never goes backwards, so
+Versions follow upstream with a `+1` patch and a suffix: `1.0.11-ytrust` is built
+on Stream Tube 1.0.7 (Android 1.2.3). The fork's version never goes backwards, so
 when `<upstream patch + 1>` collides with an earlier fork tag the next number is
 used instead — the mapping per release is in `docs/fork-updates.md`.
 The in-app updater reads releases from this repository only, so it never installs
@@ -77,7 +76,7 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - Arabic, Hebrew and other right-to-left text is shown in the right order
 - Shorts follow your account's recommendations when you're signed in, or start from the Shorts you watched last
 - Download the current Short from the vertical player's download button
-- libmpv player with hardware decoding, codec preference (AV1, VP9 or H.264), 360p up to 4K, enhanced bitrate, speed control (remembered per channel if you want), captions you can style (font, colour, opacity, background and edge, with a live preview), chapters and seek-bar preview thumbnails
+- libmpv player with hardware decoding, codec preference (AV1, VP9 or H.264), 360p up to 4K, enhanced bitrate, speed control with a slider (remembered per channel or across videos if you want), captions you can style (font, colour, opacity, background and edge, with a live preview), chapters and seek-bar preview thumbnails
 - A chapters panel beside the player, like youtube.com: click the chapter name in the player bar (or *View all* under the description) to list every chapter with its thumbnail, follow the one playing, and jump to any of them
 - Timestamps in descriptions and comments seek the video and bring the player back into view
 - Resumes where you left off, remembers your last quality, autoplays the next video or loops, and plays whole playlists as a queue
@@ -124,7 +123,8 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 **Your data stays yours**
 - Subscriptions can live locally. The feed is built by fetching each channel directly, no account needed
 - Sign in with your Google account to get your own Home feed, subscriptions, playlists, likes and subscribe button. Stream Tube opens youtube.com/activate in your default browser with the sign-in code already filled in, so you only pick your account and allow access. Stream Tube imports your YouTube watch history and recent searches automatically after sign-in
-- Sign in to YouTube to open Watch later, Liked videos and any account Favorites playlist from the sidebar. The local playlists are available in Library.
+- **Local Favorites need no sign-in.** Open a video’s menu, choose **Save to playlist…**, then select **Favorites**. Open **Library → Favorites** to see the videos saved on this device.
+- **YouTube playlists are separate.** Sign in to open your account’s Watch later, Liked videos and any account Favorites playlist from the sidebar. Saving a local favorite does not add it to YouTube.
 - Signed in, a video that asks to confirm you're not a bot, or an age-restricted one, plays through YouTube's TV client as your account. Other videos start through the faster default client, and your views still reach the account. The JavaScript puzzles in YouTube's stream URLs are solved with the scripts from [yt-dlp/ejs](https://github.com/yt-dlp/ejs) in a built-in QuickJS engine, or in [Deno](https://deno.com) or [Node.js](https://nodejs.org) when one is installed, which is a few times faster
 - Videos you watch in Stream Tube and the positions you stop at go back to your YouTube account through the same sign-in, so other devices resume where you left off. If you prefer, connect a browser session instead under *Settings → General → YouTube watch history*: sign in with a fresh browser profile (Chrome, Edge, Brave or Chromium) that is deleted afterwards, or load a `cookies.txt` file
 - Your YouTube watch history refreshes in the background and when you return to Stream Tube
@@ -216,7 +216,7 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify YTRust-1.0.10-setup.exe --repo zuher5/YTRust
+gh attestation verify YTRust-1.0.11-setup.exe --repo zuher5/YTRust
 ```
 
 Check a download against those before running it. The in-app updater also checks
@@ -248,11 +248,11 @@ else, copy `libmpv-2.dll` next to it.
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.10 installer\streamtube.iss
+ISCC.exe /DAppVersion=1.0.11 installer\streamtube.iss
 ```
 
 It lands in `dist\` as `YTRust-<version>-setup.exe`. If you add a suffix to the
-version in `Cargo.toml` (`1.0.10-ytrust`), pass only the numeric part to Inno Setup,
+version in `Cargo.toml` (`1.0.11-ytrust`), pass only the numeric part to Inno Setup,
 which needs a plain version number.
 
 ## Where things are stored
