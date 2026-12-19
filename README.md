@@ -40,7 +40,7 @@ YTRust only changes what you see; the engine is still Stream Tube's:
   only signs its APK with the fork's own keystore. The fork's older Android work
   is archived on the `archive/android-1.0.5` branch (see `docs/fork-mobile.md`).
 
-Versions follow upstream with a `+1` patch and a suffix: `1.0.11-ytrust` is built
+Versions follow upstream with a `+1` patch and a suffix: `1.0.12-ytrust` is built
 on Stream Tube 1.0.7 (Android 1.2.3). The fork's version never goes backwards, so
 when `<upstream patch + 1>` collides with an earlier fork tag the next number is
 used instead — the mapping per release is in `docs/fork-updates.md`.
@@ -76,7 +76,7 @@ goes through libmpv, so it starts fast and scrolls smoothly even with big feeds.
 - Arabic, Hebrew and other right-to-left text is shown in the right order
 - Shorts follow your account's recommendations when you're signed in, or start from the Shorts you watched last
 - Download the current Short from the vertical player's download button
-- libmpv player with hardware decoding, codec preference (AV1, VP9 or H.264), 360p up to 4K, enhanced bitrate, speed control with a slider (remembered per channel or across videos if you want), captions you can style (font, colour, opacity, background and edge, with a live preview), chapters and seek-bar preview thumbnails
+- libmpv player with hardware decoding, codec preference (AV1, VP9 or H.264), 360p up to 4K, enhanced bitrate, speed control with a slider (remembered per channel or across videos if you want), captions you can style (font, colour, opacity, background and edge, with a live preview), auto-translate captions into another language like youtube.com, chapters and seek-bar preview thumbnails
 - A chapters panel beside the player, like youtube.com: click the chapter name in the player bar (or *View all* under the description) to list every chapter with its thumbnail, follow the one playing, and jump to any of them
 - Timestamps in descriptions and comments seek the video and bring the player back into view
 - Resumes where you left off, remembers your last quality, autoplays the next video or loops, and plays whole playlists as a queue
@@ -216,7 +216,7 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify YTRust-1.0.11-setup.exe --repo zuher5/YTRust
+gh attestation verify YTRust-1.0.12-setup.exe --repo zuher5/YTRust
 ```
 
 Check a download against those before running it. The in-app updater also checks
@@ -248,11 +248,11 @@ else, copy `libmpv-2.dll` next to it.
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.11 installer\streamtube.iss
+ISCC.exe /DAppVersion=1.0.12 installer\streamtube.iss
 ```
 
 It lands in `dist\` as `YTRust-<version>-setup.exe`. If you add a suffix to the
-version in `Cargo.toml` (`1.0.11-ytrust`), pass only the numeric part to Inno Setup,
+version in `Cargo.toml` (`1.0.12-ytrust`), pass only the numeric part to Inno Setup,
 which needs a plain version number.
 
 ## Where things are stored
