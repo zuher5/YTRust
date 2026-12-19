@@ -32,7 +32,7 @@ fork (judul jendela, ikon YouTube, `updater.rs`, rebrand Android).
 | Workflow | Run | Hasil |
 | --- | --- | --- |
 | `windows.yml` (`ci/check`) | `50462694115` | success, 11m50s (`cargo build --release --locked` + `cargo test --release --locked`) |
-| `release.yml` (`v1.0.12-ytrust`) | — | — |
+| `release.yml` (`v1.0.12-ytrust`) | `50463871149` | success — windows + android + publish |
 
 ## Artefak rilis yang diharapkan
 
