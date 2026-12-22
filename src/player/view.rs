@@ -2935,11 +2935,10 @@ impl PlayerView {
                 );
                 for (i, c) in tracks.iter().enumerate() {
                     panel = panel.child(
-                        row(SharedString::from(format!("cap-{i}")), None, format!("{}{}", c.name, if c.auto && needs_auto_label(&c.name, &c.lang, auto_label) { auto_label } else { "" }), None, cur == Some(i) && store::settings_snapshot().caption_translate.is_empty())
+                        row(SharedString::from(format!("cap-{i}")), None, format!("{}{}", c.name, if c.auto && needs_auto_label(&c.name, &c.lang, auto_label) { auto_label } else { "" }), None, cur == Some(i))
                             .on_click(cx.listener(move |t, _, _, cx| {
                                 t.menu = None;
-                                // picking a track shows it as it is: auto-translate goes off
-                                store::update_settings(|s| s.caption_translate.clear());
+                                // the chosen track becomes the source for Auto-translate when it is on
                                 t.player.update(cx, |p, cx| p.set_caption(Some(i), cx));
                             })),
                     );
@@ -2957,15 +2956,8 @@ impl PlayerView {
                 for (code, name) in choices {
                     panel = panel.child(row(SharedString::from(format!("tl-{code}")), None, name, None, cur == code).on_click(cx.listener(move |t, _, _, cx| {
                         t.menu = None;
-                        store::update_settings(|s| s.caption_translate = code.to_string());
-                        t.player.update(cx, |p, cx| {
-                            // translating needs a track: turn captions on if they're off
-                            let pick = p.caption.or_else(|| {
-                                let lang = store::settings_snapshot().captions_lang.clone();
-                                p.streams.as_ref().filter(|_| !code.is_empty()).and_then(|i| crate::player::controller::pick_caption(i, &lang).or_else(|| (!i.captions.is_empty()).then_some(0)))
-                            });
-                            p.set_caption(pick, cx);
-                        });
+                        t.player.update(cx, |p, cx| p.set_translate_lang(code, cx));
+                        cx.notify();
                     })));
                 }
             }

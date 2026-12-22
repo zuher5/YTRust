@@ -110,6 +110,8 @@ pub struct Player {
     /// when the ambient colour last changed (see `MpvEvent::Frame`)
     ambient_at: std::time::Instant,
     pub caption: Option<usize>,
+    /// The `caption_translate` language last applied to the shown subtitles.
+    applied_translate: String,
     pub queue: Vec<VideoItem>,
     pub queue_pos: Option<usize>,
     pub(crate) autoplay_next: Option<VideoItem>,
@@ -330,6 +332,7 @@ impl Player {
             muted_by_sb: false,
             ambient_at: std::time::Instant::now(),
             caption: None,
+            applied_translate: String::new(),
             queue: Vec::new(),
             queue_pos: None,
             autoplay_next: None,
@@ -1704,15 +1707,18 @@ impl Player {
                 self.set_audio_only(s.audio_only, cx);
             }
             let want_caps = s.captions_enabled;
+            let translate_changed = s.caption_translate != self.applied_translate;
             if want_caps {
                 let desired = self.streams.as_ref().and_then(|i| pick_caption(i, &s.captions_lang));
-                if desired != self.caption {
+                if desired != self.caption || translate_changed {
                     self.caption = desired;
                     self.apply_caption();
                 }
             } else if self.caption.is_some() {
                 self.caption = None;
                 self.apply_caption();
+            } else if translate_changed {
+                self.applied_translate = s.caption_translate.clone();
             }
         }
         cx.notify();
@@ -1720,10 +1726,12 @@ impl Player {
 
     fn apply_caption(&mut self) {
         self.apply_caption_style();
+        let translate = crate::store::settings_snapshot().caption_translate.clone();
+        self.applied_translate = translate.clone();
         let (Some(mpv), Some(info)) = (&self.mpv, &self.streams) else { return };
         let _ = mpv.command(&["sub-remove"]);
         if let Some(c) = self.caption.and_then(|i| info.captions.get(i)) {
-            let translated = translated_caption(c, &crate::store::settings_snapshot().caption_translate);
+            let translated = translated_caption(c, &translate);
             let c = translated.as_ref().unwrap_or(c);
             let url = if !info.is_live {
                 // mpv 0.42+ built with subrandr renders YouTube's styled srv3 captions; others get plain text.
@@ -1752,6 +1760,40 @@ impl Player {
             }
         } else {
             store::update_settings(|s| s.captions_enabled = false);
+        }
+        cx.notify();
+    }
+
+    /// Applies the Subtitles/CC menu's Auto-translate choice: picking a language turns
+    /// captions on (the current, preferred, original or default track) and translates it
+    /// right away; `""` (Off) only stops translating and keeps the current track.
+    pub fn set_translate_lang(&mut self, code: &str, cx: &mut Context<Self>) {
+        if code.is_empty() {
+            store::update_settings(|s| s.caption_translate.clear());
+            if self.caption.is_some() {
+                self.apply_caption();
+            }
+            cx.notify();
+            return;
+        }
+        let pref = store::settings_snapshot().captions_lang.clone();
+        let pick = self.streams.as_ref().and_then(|i| translate_source_index(i, self.caption, &pref));
+        let track_lang = pick
+            .and_then(|i| self.streams.as_ref().and_then(|s| s.captions.get(i)))
+            .map(|c| strip_orig_suffix(&c.lang).split('-').next().unwrap_or("en").to_string());
+        store::update_settings(|s| {
+            s.caption_translate = code.to_string();
+            if let Some(lang) = track_lang {
+                s.captions_enabled = true;
+                s.captions_lang = lang;
+            }
+        });
+        if let Some(idx) = pick {
+            self.caption = Some(idx);
+            self.apply_caption();
+            toast(cx, format!("Auto-translate: {}", translate_lang_name(code)));
+        } else {
+            toast(cx, translate("Subtitles/closed captions unavailable"));
         }
         cx.notify();
     }
@@ -2883,6 +2925,22 @@ pub const TRANSLATE_LANGS: &[(&str, &str)] = &[
     ("zh-Hant", "中文（繁體）"),
 ];
 
+/// The caption track Auto-translate should use: the track already showing, else the
+/// preferred language, the video's original language, YouTube's default track, or the
+/// first track. None when the video has no caption tracks.
+fn translate_source_index(info: &StreamInfo, current: Option<usize>, pref: &str) -> Option<usize> {
+    if let Some(i) = current.filter(|&i| i < info.captions.len()) {
+        return Some(i);
+    }
+    if info.captions.is_empty() {
+        return None;
+    }
+    pick_caption(info, pref)
+        .or_else(|| pick_caption(info, crate::locale::ORIGINAL_CAPTION_LANG))
+        .or_else(|| info.default_caption_index.filter(|&i| i < info.captions.len()))
+        .or(Some(0))
+}
+
 /// The translate language matching the app's interface language.
 pub fn interface_translate_lang() -> &'static str {
     let code = crate::i18n::language().code();
@@ -3464,12 +3522,62 @@ mod caption_align_tests {
 
 #[cfg(test)]
 mod caption_translate_tests {
-    use super::with_tlang;
+    use super::{translate_source_index, translated_caption, with_tlang};
+    use crate::api::types::{CaptionTrack, StreamInfo};
 
     #[test]
     fn tlang_is_added_or_replaced() {
         assert_eq!(with_tlang("https://x/api/timedtext?v=a&lang=en&fmt=vtt", "tr"), "https://x/api/timedtext?v=a&lang=en&fmt=vtt&tlang=tr");
         assert_eq!(with_tlang("https://x/api/timedtext?v=a&tlang=de&fmt=vtt", "tr"), "https://x/api/timedtext?v=a&fmt=vtt&tlang=tr");
         assert_eq!(with_tlang("https://x/api/timedtext", "tr"), "https://x/api/timedtext?tlang=tr");
+    }
+
+    fn track(lang: &str, auto: bool) -> CaptionTrack {
+        CaptionTrack {
+            lang: lang.into(),
+            name: format!("{lang} captions"),
+            url: format!("https://x/api/timedtext?lang={lang}&fmt=vtt"),
+            srv3_url: Some(format!("https://x/api/timedtext?lang={lang}&fmt=srv3")),
+            auto,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn translated_track_adds_tlang_to_every_url() {
+        let c = track("en", true);
+        let t = translated_caption(&c, "id").expect("translated track");
+        assert_eq!(t.lang, "id");
+        assert_eq!(t.url, "https://x/api/timedtext?lang=en&fmt=vtt&tlang=id");
+        assert_eq!(t.srv3_url.as_deref(), Some("https://x/api/timedtext?lang=en&fmt=srv3&tlang=id"));
+        assert_eq!(t.name, "en captions → Indonesia");
+        assert!(t.auto);
+    }
+
+    #[test]
+    fn same_language_or_off_is_not_translated() {
+        let c = track("en-orig", true);
+        assert!(translated_caption(&c, "").is_none());
+        assert!(translated_caption(&c, "en").is_none());
+        assert!(translated_caption(&c, "id").is_some());
+    }
+
+    #[test]
+    fn source_track_prefers_current_then_preferred_then_original() {
+        let info = StreamInfo {
+            original_language: Some("tr".into()),
+            captions: vec![track("en", true), track("tr", true), track("de", false)],
+            ..Default::default()
+        };
+        // captions already on: keep the shown track
+        assert_eq!(translate_source_index(&info, Some(1), "en"), Some(1));
+        // captions off: the preferred language first
+        assert_eq!(translate_source_index(&info, None, "en"), Some(0));
+        // preferred language absent: the video's original language
+        assert_eq!(translate_source_index(&info, None, "ja"), Some(1));
+        // a stale index is ignored
+        assert_eq!(translate_source_index(&info, Some(9), "en"), Some(0));
+        // a video without captions gets no track (and captions stay off)
+        assert_eq!(translate_source_index(&StreamInfo::default(), None, "en"), None);
     }
 }
