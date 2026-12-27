@@ -19,7 +19,7 @@ satu tag dengan versi fork baru).
 | --- | --- | --- |
 | 1. deteksi | `src/`, `Cargo.toml`, `Cargo.lock`, `build.rs`, `assets/`, `vendor/` | `Android/**` (aplikasi upstream) + patch fork di `res/`, manifest, `AppUpdater.kt` |
 | 2. merge | konflik `Cargo.*`, `README.md`, `src/updater.rs`, `src/ui/app.rs`, `installer/*.iss`, `release.yml` | ambil upstream apa adanya, lalu **tempel ulang rebrand** (lihat checklist) |
-| 3. versi | `Cargo.toml` + `installer/streamtube.iss` = `<patch upstream + 1>-ytrust` | `versionName` **tetap** upstream; nama APK `YTRust-Android-<versionName>.apk` |
+| 3. versi | `Cargo.toml` + `installer/streamtube.iss` = `<versi upstream>-ytrust` | `versionName` **tetap** upstream; nama APK `YTRust-Android-<versionName>.apk` |
 | 4. verifikasi | `windows.yml` (`cargo build`+`test --release --locked`) | `android.yml` (unit test + `assembleRelease` + `apksigner verify`) |
 | 5. rilis | ZIP portable + `setup.exe` | `YTRust-Android-<v>.apk` (keystore fork) |
 | 6. laporan | job `windows` + ukuran ZIP/exe | job `android` + ukuran APK + versi `versionName` |
@@ -89,8 +89,8 @@ df -h /data | tail -1                                     # sisa disk (butuh > 2
   rilis kosong, kecuali pengguna memintanya.
 - Sisa disk < 2 GB → bersihkan: `rm -rf ~/.cargo/registry ~/.cargo/git target`.
 
-Catat nomor versi upstream yang akan masuk: patch terakhir di upstream, misalnya
-upstream `1.0.5` → versi fork `1.0.6-ytrust`.
+Catat nomor versi upstream yang akan masuk: versi upstream, misalnya
+upstream `1.2.0` → versi fork `1.2.0-ytrust`.
 
 ## 1. Tentukan sisi mana yang berubah
 
@@ -111,7 +111,7 @@ menunjukkan angka di kanan, berarti perubahan itu hanya di berkas non-kode
 | hanya `docs`, `README.md`, `packaging/`, `.github` | tidak perlu build; cukup merge + naikkan versi |
 
 Kalau **tidak ada** perubahan desktop sama sekali: versi fork tetap naik
-(`<patch upstream + 1>-ytrust`) tetapi hanya `Cargo.toml`/`Cargo.lock`/`installer`
+(`<versi upstream>-ytrust`) tetapi hanya `Cargo.toml`/`Cargo.lock`/`installer`
 yang berubah — tulis itu di ringkasan akhir supaya jelas (ini kasus 1.0.8).
 
 ## 2. Merge (merge, jangan rebase)
@@ -125,7 +125,7 @@ Konflik rutin dan cara menyelesaikannya:
 
 | Berkas | Aturan |
 | --- | --- |
-| `Cargo.toml` | ambil versi fork (`<patch+1>-ytrust`), jangan buang `[patch.crates-io]` upstream |
+| `Cargo.toml` | ambil versi fork (`<versi upstream>-ytrust`), jangan buang `[patch.crates-io]` upstream |
 | `Cargo.lock` | jangan edit tangan: set versi paket `streamtube`, lalu `cargo metadata --format-version 1 >/dev/null` (aman, tanpa kompilasi) |
 | `README.md` | **selalu** README fork utuh (Windows-only, YTRust, credits NewPipe) |
 | `src/updater.rs` | ambil versi upstream dulu, **lalu** tempel ulang patch fork: `REPO`/`RELEASE_REPOS`/`RELEASES_PAGE` = `zuher5/YTRust`, `RELEASE_REPOS` hanya `[REPO]` |
@@ -144,7 +144,7 @@ cargo metadata --format-version 1 >/dev/null && echo "lock ok"
 
 ## 3. Naikkan versi + dokumentasi
 
-1. `Cargo.toml` → `<patch upstream + 1>-ytrust` (contoh `1.0.9-ytrust`).
+1. `Cargo.toml` → `<versi upstream>-ytrust` (contoh `1.2.0-ytrust`).
 2. `installer/streamtube.iss` → bagian numerik (`1.0.9`).
 3. `Cargo.lock` → ikuti verifikasi `cargo metadata` di atas.
 4. Android: **jangan** ubah `versionName`; cukup pastikan `android.yml` menamai APK

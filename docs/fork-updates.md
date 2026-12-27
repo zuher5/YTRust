@@ -5,11 +5,12 @@ Satu baris per rilis, dengan dokumen rinciannya.
 **Kalau pengguna bilang "update upstream":** jangan mulai dari dokumen ini —
 buka [`runbook-update-upstream.md`](runbook-update-upstream.md) dan kerjakan
 langkah 0–6 di sana; dokumen ini dipakai sebagai riwayat dan skema versi. Skema versi fork:
-`<patch upstream + 1>-ytrust` (desktop); Android memakai `versionName` upstream.
-Versi fork tidak boleh mundur: kalau `<patch + 1>` sudah terpakai, pakai nomor
-berikutnya yang lebih besar (contoh upstream 1.0.6 → fork `1.0.9-ytrust`, karena
-1.0.7 dan 1.0.8 sudah dirilis; rilis berikutnya menjadi `1.0.10-ytrust`; upstream
-1.0.7 → `1.0.8-ytrust` sudah terpakai, jadi dipakai `1.0.11-ytrust`).
+`<versi upstream>-ytrust` (desktop); Android memakai `versionName` upstream.
+Sejak rilis `1.2.0-ytrust`, semua release dan tag lama (`v0.8.0-ytrust` sampai
+`v1.0.12-ytrust`) dihapus dan penomoran fork mengikuti upstream apa adanya
+(`1.2.0` → `1.2.0-ytrust`). Versi fork tidak boleh mundur: kalau versi yang sama
+sudah terpakai, pakai versi berikutnya yang lebih besar. Riwayat lama di bawah
+tetap dicatat untuk referensi.
 
 | Rilis | Basis upstream | Isi utama | Dokumen |
 | --- | --- | --- | --- |
@@ -23,7 +24,7 @@ berikutnya yang lebih besar (contoh upstream 1.0.6 → fork `1.0.9-ytrust`, kare
 | `1.0.10-ytrust` | 59 commit setelah 1.0.6 (`ba5f3e1`) | A-B repeat, ganti akun, skala antarmuka 50–150%, smooth scrolling, autoscroll klik-tengah, full-res rendering, unduhan MP4 lebih kecil, menu kartu channel, dedupe HLS, pembungkusan RTL, locale Polandia; Android: navigasi/settings Rusia + inline seekbar | `fork-update-1.0.10.md` |
 | `1.0.11-ytrust` | 1.0.7 + Android 1.2.3 (`0d2435f`) | slider kecepatan 0.25–2×, slider ukuran + perataan caption, caption bergaya (subrandr), auto-PiP saat minimize, PiP ingat ukuran/posisi + tombol expand, layar tetap menyala, rotasi video 90/180/270°, sembunyikan Home feed, Hide vs Not interested + Undo, locale Portugis (Brasil); Android: Not interested, fullscreen swipe, mini player swipe-down, watch history ke akun, live chat emoji; `1.0.8`/`1.0.9`/`1.0.10` sudah terpakai jadi dipakai 1.0.11 | `fork-update-1.0.11.md` |
 | `1.0.12-ytrust` | 1.0.7 + cherry-pick PR upstream #604 (`5f61902`) | subtitle **Auto-translate** seperti youtube.com: pilih salah satu 21 bahasa di Subtitles/CC, track caption diterjemahkan YouTube lewat `tlang`; hanya desktop | `fork-update-1.0.12.md` |
-| `1.0.13-ytrust` | 1.0.7 + perbaikan Auto-translate (PR #604) | perbaiki alur Auto-translate caption: pilih bahasa langsung memilih track sumber (aktif/preferensi/original/default) dan menerapkan `tlang` saat itu juga, toast konfirmasi, `cx.notify()`, klik track tidak lagi menghapus setting translate, centang menu benar, `apply_settings()` re-apply saat translate berubah; Android tetap 1.2.3 | `fork-update-1.0.13.md` |
+| `1.2.0-ytrust` | 1.2.0 + Android 1.2.4 (`09b6101`) | 164 commit upstream (31 PR): perbaikan caption Auto-translate + fallback saat YouTube menolak terjemahan (HTTP 429) + toast sekali per track, `taskbar_progress` baru, player scripts, segmen HLS tahan putus, media controls, audio track default, interface scaling, caption bounds/slider, locale Android (Rusia), dll; plus patch fork Auto-translate (pilih bahasa langsung terapkan, track jadi sumber terjemahan, centang menu, `apply_settings` re-apply); release & tag lama dihapus | `fork-update-1.2.0.md` |
 
 Urutan kerja setiap merge upstream (tidak berubah sejak 1.0.3):
 
@@ -31,7 +32,7 @@ Urutan kerja setiap merge upstream (tidak berubah sejak 1.0.3):
 2. Selesaikan konflik rutin: `Cargo.toml`, `Cargo.lock`, `README.md`, kadang
    `src/updater.rs`, `src/ui/app.rs`, `installer/streamtube.iss`,
    `.github/workflows/release.yml`.
-3. Naikkan versi desktop (`<patch upstream + 1>-ytrust`) + `installer/streamtube.iss`,
+3. Naikkan versi desktop (`<versi upstream>-ytrust`) + `installer/streamtube.iss`,
    validasi `Cargo.lock` dengan `cargo metadata`.
 4. Verifikasi lewat GitHub Actions di branch `ci/check` (`tools/ci-build.sh`),
    tidak pernah build lokal (`AGENTS.md`).

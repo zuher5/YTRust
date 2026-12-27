@@ -1,6 +1,7 @@
 package com.streamtube.app.ui.screens.watch
 
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.animation.togetherWith
 import kotlinx.coroutines.flow.first
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -95,7 +96,7 @@ import kotlinx.coroutines.launch
 
 /** Where the player sheet is: 1 = full watch page, 0 = mini player above the bottom bar. */
 @Stable
-class PlayerSheetState {
+class PlayerSheetState(screenWidthDp: Int) {
     val progress = SheetProgress(1f)
     var fullscreen by mutableStateOf(false)
     var panel by mutableStateOf<WatchPanel?>(null)
@@ -109,8 +110,9 @@ class PlayerSheetState {
     // The floating mini player (YouTube's style): where it is, in px, and how big.
     var floatX by mutableFloatStateOf(Float.NaN)
     var floatY by mutableFloatStateOf(Float.NaN)
-    /** The floating player's width as a share of the screen's. */
-    var floatScale by mutableFloatStateOf(0.5f)
+    /** The floating player's width as a share of the screen's: half a phone's, 320 dp on a tablet. */
+    var floatScale by mutableFloatStateOf((320f / screenWidthDp).coerceAtMost(0.5f))
+    val minFloatScale = floatScale.coerceAtMost(0.38f)
     /** -1 / 1 while the floating player is tucked into the left / right edge, else 0. */
     var tucked by mutableIntStateOf(0)
 
@@ -155,6 +157,20 @@ class SheetProgress(initial: Float) {
         targetValue = target
         androidx.compose.animation.core.animate(value, target, velocity, spring(dampingRatio = 0.88f, stiffness = 900f)) { v, _ -> value = v }
     }
+}
+
+internal fun expandedVideoHeight(
+    fs: Boolean,
+    wide: Boolean,
+    fullH: Dp,
+    videoWExpanded: Dp,
+    aspect: Float,
+): Dp {
+    if (fs) return fullH
+    if (wide) return (videoWExpanded / 16f * 9f).coerceAtMost(fullH * 0.62f)
+    val maxH = (fullH * 0.6f).coerceAtLeast(0.dp)
+    val minH = (videoWExpanded * 9f / 16f).coerceAtMost(maxH)
+    return (videoWExpanded / aspect).coerceIn(minH, maxH)
 }
 
 @Composable
@@ -214,11 +230,7 @@ fun PlayerSheet(
         val wide = !fs && fullW > 700.dp
         val videoWExpanded = if (fs) fullW else if (wide) fullW * 0.62f else fullW
         val aspect = state.aspectRatio.coerceIn(0.5f, 2.5f)
-        val videoHExpanded = when {
-            fs -> fullH
-            wide -> (videoWExpanded / 16f * 9f).coerceAtMost(fullH * 0.62f)
-            else -> (videoWExpanded / aspect).coerceIn(videoWExpanded * 9f / 16f, fullH * 0.6f)
-        }
+        val videoHExpanded = expandedVideoHeight(fs, wide, fullH, videoWExpanded, aspect)
         // "youtube": the floating window of YouTube's app; else the classic bar docked above the tabs.
         val floating = settings.miniPlayerStyle == "youtube"
         val miniH = 64.dp
@@ -230,7 +242,7 @@ fun PlayerSheet(
         val floatMinY = statusTop + floatMargin
         val floatMaxY = (fullH - bottomBarHeight - floatH - floatMargin).coerceAtLeast(floatMinY)
         val floatXDp = if (sheet.floatX.isNaN()) fullW - floatW - floatMargin else with(density) { sheet.floatX.toDp() }
-        val floatYDp = if (sheet.floatY.isNaN()) floatMaxY else with(density) { sheet.floatY.toDp() }.coerceIn(floatMinY, if (sheet.dismiss > 0f) fullH else floatMaxY)
+        val floatYDp = if (sheet.floatY.isNaN()) floatMaxY else with(density) { sheet.floatY.toDp() }.coerceIn(floatMinY, if (sheet.dismiss > 0f) fullH.coerceAtLeast(floatMinY) else floatMaxY)
         val collapsedTop = if (floating) floatYDp else fullH - bottomBarHeight - miniH
         val topPad = if (fs) 0.dp else statusTop * p
         val sheetTop = if (floating) 0.dp else lerp(collapsedTop, 0.dp, p)
@@ -373,9 +385,9 @@ fun PlayerSheet(
                             if (travel.getDistance() > viewConfiguration.touchSlop || zoom != 1f) moved = true
                         }
                         if (moved) {
-                            val oldW = with(density) { (fullW * sheet.floatScale).coerceIn(150.dp, fullW - floatMargin * 2).toPx() }
-                            if (zoom != 1f) sheet.floatScale = (sheet.floatScale * zoom).coerceIn(0.38f, 0.9f)
-                            val newW = with(density) { (fullW * sheet.floatScale).coerceIn(150.dp, fullW - floatMargin * 2).toPx() }
+                            val oldW = with(density) { (fullW * sheet.floatScale).coerceIn(150.dp, (fullW - floatMargin * 2).coerceAtLeast(150.dp)).toPx() }
+                            if (zoom != 1f) sheet.floatScale = (sheet.floatScale * zoom).coerceIn(sheet.minFloatScale, 0.9f)
+                            val newW = with(density) { (fullW * sheet.floatScale).coerceIn(150.dp, (fullW - floatMargin * 2).coerceAtLeast(150.dp)).toPx() }
                             val x0 = if (sheet.floatX.isNaN()) fullWPx - oldW - marginPx else sheet.floatX
                             val y0 = if (sheet.floatY.isNaN()) maxYPx else sheet.floatY
                             sheet.floatX = x0 + pan.x - (newW - oldW) / 2f
@@ -418,7 +430,7 @@ fun PlayerSheet(
                     Box(Modifier.offset(x = videoWExpanded).width(fullW - videoWExpanded).fillMaxHeight().padding(top = topPad).graphicsLayer { alpha = detailAlpha }) {
                         WatchDetails(manager, state, vm, onPanel = { sheet.panel = it }, onDownload = onDownload, onSave = onSave)
                     }
-                    Box(Modifier.offset(y = topPad + videoH).width(videoWExpanded).height(fullH - topPad - videoH).graphicsLayer { alpha = detailAlpha }) {
+                    Box(Modifier.offset(y = topPad + videoH).width(videoWExpanded).height((fullH - topPad - videoH).coerceAtLeast(0.dp)).graphicsLayer { alpha = detailAlpha }) {
                         val panel = sheet.panel ?: when {
                             settings.hideComments -> null
                             state.details?.isLive == true -> WatchPanel.LiveChat
@@ -427,7 +439,7 @@ fun PlayerSheet(
                         if (panel != null) PanelContent(panel, manager, state, vm, onLink, closable = sheet.panel != null) { sheet.panel = null }
                     }
                 } else {
-                    Box(Modifier.offset(y = videoY + videoH).fillMaxWidth().height(fullH - videoY - videoH).graphicsLayer { alpha = detailAlpha }) {
+                    Box(Modifier.offset(y = videoY + videoH).fillMaxWidth().height((fullH - videoY - videoH).coerceAtLeast(0.dp)).graphicsLayer { alpha = detailAlpha }) {
                         WatchDetails(manager, state, vm, onPanel = { sheet.panel = it }, onDownload = onDownload, onSave = onSave)
                         AnimatedVisibility(
                             sheet.panel != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
@@ -593,7 +605,11 @@ fun PlayerSheet(
                             Text(current.channelName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                         IconButton(onClick = { manager.togglePlay() }) {
-                            Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (state.isPlaying) "Pause" else "Play")
+                            androidx.compose.animation.AnimatedContent(
+                                state.isPlaying,
+                                transitionSpec = { (androidx.compose.animation.scaleIn(initialScale = 0.6f) + androidx.compose.animation.fadeIn()) togetherWith (androidx.compose.animation.scaleOut(targetScale = 0.6f) + androidx.compose.animation.fadeOut()) },
+                                label = "miniPlay",
+                            ) { playing -> Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing) "Pause" else "Play") }
                         }
                         IconButton(onClick = { manager.stop(); onClosed() }) { Icon(Icons.Filled.Close, "Close") }
                     }

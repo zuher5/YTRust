@@ -14,7 +14,7 @@ lengkap (preflight, merge, konflik rutin, bump versi, verifikasi CI, tag, publik
 laporan) plus kapan boleh/haram bertanya. Jangan mengarang urutan sendiri.
 
 Ringkas isi runbook: preflight → tentukan sisi yang berubah (desktop / Android /
-dokumen saja) → `git merge upstream/main` → naikkan versi `<patch upstream + 1>-ytrust`
+dokumen saja) → `git merge upstream/main` → naikkan versi `<versi upstream>-ytrust`
 → verifikasi lewat GitHub Actions di branch `ci/check` → tag → publikasikan draft.
 
 
@@ -115,13 +115,13 @@ Linux/macOS.
 # 1. naikkan versi di Cargo.toml dan installer/streamtube.iss (bagian numerik);
 #    APK memakai versionName upstream di Android/StreamTube-Android/app/build.gradle.kts
 # 2. commit, lalu tag harus sama dengan "v" + versi Cargo.toml
-git tag -a v1.0.13-ytrust -m "YTRust 1.0.13-ytrust"
-git push origin main && git push origin v1.0.13-ytrust
+git tag -a v1.2.0-ytrust -m "YTRust 1.2.0-ytrust"
+git push origin main && git push origin v1.2.0-ytrust
 # 3. pantau, lalu publikasikan draft (urutan ini penting)
 gh run watch $(gh run list -w release.yml -L 1 --json databaseId -q '.[0].databaseId') -R zuher5/YTRust
-gh release edit v1.0.13-ytrust -R zuher5/YTRust --draft=false
-gh release edit v1.0.13-ytrust -R zuher5/YTRust --prerelease=false
-gh release edit v1.0.13-ytrust -R zuher5/YTRust --latest
+gh release edit v1.2.0-ytrust -R zuher5/YTRust --draft=false
+gh release edit v1.2.0-ytrust -R zuher5/YTRust --prerelease=false
+gh release edit v1.2.0-ytrust -R zuher5/YTRust --latest
 ```
 
 `--latest` **menolak** rilis yang masih draft/prerelease (HTTP 422), jadi dua
@@ -162,7 +162,7 @@ diubah — sama seperti desktop yang mempertahankan `streamtube.db`.
 
 ## Aturan fork
 
-1. **Versi** `<patch upstream + 1>-ytrust` di `Cargo.toml` + `installer/streamtube.iss`
+1. **Versi** `<versi upstream>-ytrust` di `Cargo.toml` + `installer/streamtube.iss`
    (Inno hanya menerima bagian numerik).
 2. **Updater hanya membaca `zuher5/YTRust`** (`src/updater.rs`: `REPO`,
    `RELEASE_REPOS`, `RELEASES_PAGE`). Jangan pernah menerima aset dari repo

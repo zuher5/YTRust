@@ -40,10 +40,10 @@ YTRust only changes what you see; the engine is still Stream Tube's:
   only signs its APK with the fork's own keystore. The fork's older Android work
   is archived on the `archive/android-1.0.5` branch (see `docs/fork-mobile.md`).
 
-Versions follow upstream with a `+1` patch and a suffix: `1.0.13-ytrust` is built
-on Stream Tube 1.0.7 (Android 1.2.3). The fork's version never goes backwards, so
-when `<upstream patch + 1>` collides with an earlier fork tag the next number is
-used instead — the mapping per release is in `docs/fork-updates.md`.
+From 1.2.0-ytrust on, the fork version follows upstream directly with a
+`-ytrust` suffix: `1.2.0-ytrust` is built on Stream Tube 1.2.0 (Android 1.2.4).
+The fork's version never goes backwards — the mapping per release is in
+`docs/fork-updates.md`.
 The in-app updater reads releases from this repository only, so it never installs
 an upstream Stream Tube build over YTRust.
 
@@ -216,7 +216,7 @@ and each file has a signed build provenance attestation that ties it to the work
 run that built it. With the [GitHub CLI](https://cli.github.com):
 
 ```sh
-gh attestation verify YTRust-1.0.13-setup.exe --repo zuher5/YTRust
+gh attestation verify YTRust-1.2.0-setup.exe --repo zuher5/YTRust
 ```
 
 Check a download against those before running it. The in-app updater also checks
@@ -226,7 +226,7 @@ the installer's SHA-256 before running it.
 
 You need:
 
-- **Rust 1.85 or newer** (the crate uses the 2024 edition). Get it from [rustup.rs](https://rustup.rs).
+- **Rust 1.92 or newer** (some dependencies need it). Get it from [rustup.rs](https://rustup.rs).
 - **libmpv** — download a `mpv-dev-x86_64` archive from
   [shinchiro's mpv builds](https://github.com/shinchiro/mpv-winbuild-cmake/releases)
   and put `libmpv-2.dll` in `third_party/mpv/`. It isn't in the repo because it's over 100 MB.
@@ -248,11 +248,11 @@ else, copy `libmpv-2.dll` next to it.
 To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```powershell
-ISCC.exe /DAppVersion=1.0.13 installer\streamtube.iss
+ISCC.exe /DAppVersion=1.2.0 installer\streamtube.iss
 ```
 
 It lands in `dist\` as `YTRust-<version>-setup.exe`. If you add a suffix to the
-version in `Cargo.toml` (`1.0.13-ytrust`), pass only the numeric part to Inno Setup,
+version in `Cargo.toml` (`1.2.0-ytrust`), pass only the numeric part to Inno Setup,
 which needs a plain version number.
 
 ## Where things are stored
