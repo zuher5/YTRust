@@ -68,7 +68,8 @@ Perubahan besar upstream yang ikut masuk:
 
 | Workflow | Run | Hasil |
 | --- | --- | --- |
-| `windows.yml` (`ci/check`) | — | — |
+| `windows.yml` (`ci/check`, `146384f`) | [52043079104](https://github.com/zuher5/YTRust/actions/runs/52043079104) | sukses (build + unit test `--locked`) |
+| `android.yml` (`ci/check`, `146384f`) | [52043082382](https://github.com/zuher5/YTRust/actions/runs/52043082382) | sukses (gate fork + `VideoMetadataLocaleTest`) |
 | `release.yml` (`v1.2.0-ytrust`) | — | — |
 
 ## Artefak rilis yang diharapkan
