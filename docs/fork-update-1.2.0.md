@@ -70,11 +70,16 @@ Perubahan besar upstream yang ikut masuk:
 | --- | --- | --- |
 | `windows.yml` (`ci/check`, `146384f`) | [52043079104](https://github.com/zuher5/YTRust/actions/runs/52043079104) | sukses (build + unit test `--locked`) |
 | `android.yml` (`ci/check`, `146384f`) | [52043082382](https://github.com/zuher5/YTRust/actions/runs/52043082382) | sukses (gate fork + `VideoMetadataLocaleTest`) |
-| `release.yml` (`v1.2.0-ytrust`) | — | — |
+| `release.yml` (`v1.2.0-ytrust`) | [52044795297](https://github.com/zuher5/YTRust/actions/runs/52044795297) | sukses (`check`, `windows`, `android`, `publish`) |
 
-## Artefak rilis yang diharapkan
+## Rilis
 
-- `YTRust-1.2.0-ytrust-windows-x64.zip`
-- `YTRust-1.2.0-setup.exe`
-- `YTRust-Android-1.2.4.apk`
-- `SHA256SUMS.txt`
+Dipublikasikan 2026-12-27T02:45:12Z sebagai Latest (draft → `--prerelease=false`
+→ `--latest`), seluruh sha256 terverifikasi dengan `sha256sum -c`.
+
+| Aset | Ukuran | SHA-256 |
+| --- | --- | --- |
+| `YTRust-1.2.0-setup.exe` | 45.722.811 B | `40801e0e96255683378e0c0c53a65bda34b4ae4376dc31d2bb7422bce1116989` |
+| `YTRust-1.2.0-ytrust-windows-x64.zip` | 65.538.173 B | `7b458de85b015583c3fc7e1df61d3997799e282f2ea2bc064d0498e4a4d36b19` |
+| `YTRust-Android-1.2.4.apk` | 5.369.845 B | `7f8b66cb0a63aca4f8f2d90b6b6977ad2dd47f46aab065e9ee1efe1eb8ccbcdb` |
+| `SHA256SUMS.txt` | 282 B | — |
