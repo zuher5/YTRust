@@ -43,11 +43,16 @@ menampilkan avatar kreator, README disclaimer (tidak berafiliasi Google/YouTube)
 | --- | --- | --- |
 | `windows.yml` (`ci/check`, `ab667ee`) | [52315215674](https://github.com/zuher5/YTRust/actions/runs/52315215674) | sukses |
 | `android.yml` (`ci/check`, `ab667ee`) | [52315220404](https://github.com/zuher5/YTRust/actions/runs/52315220404) | sukses |
-| `release.yml` (`v1.2.5-ytrust`) | — | — |
+| `release.yml` (`v1.2.5-ytrust`) | [52317553766](https://github.com/zuher5/YTRust/actions/runs/52317553766) | sukses (`check`, `windows`, `android`, `publish`) |
 
-## Artefak rilis yang diharapkan
+## Rilis
 
-- `YTRust-1.2.5-ytrust-windows-x64.zip`
-- `YTRust-1.2.5-setup.exe`
-- `YTRust-Android-1.2.5.apk`
-- `SHA256SUMS.txt`
+Dipublikasikan 2026-12-28T14:59:33Z sebagai Latest, seluruh sha256 terverifikasi
+dengan `sha256sum -c`.
+
+| Aset | Ukuran | SHA-256 |
+| --- | --- | --- |
+| `YTRust-1.2.5-setup.exe` | 45.731.730 B | `5fd96ca30d459f64572094516cf01958344f44300a528e78d6b9ae93460c3fc1` |
+| `YTRust-1.2.5-ytrust-windows-x64.zip` | 65.559.934 B | `f05ee01ebbaa1c10b5d0099438c44d4505a1614a0d39571b5d4bcf12108aec3b` |
+| `YTRust-Android-1.2.5.apk` | 5.383.077 B | `efc6da07fd4828878ffff0fb1c031d4914782e016493d91f23538e8f6d2db848` |
+| `SHA256SUMS.txt` | 282 B | — |
