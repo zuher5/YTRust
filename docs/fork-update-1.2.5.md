@@ -41,8 +41,8 @@ menampilkan avatar kreator, README disclaimer (tidak berafiliasi Google/YouTube)
 
 | Workflow | Run | Hasil |
 | --- | --- | --- |
-| `windows.yml` (`ci/check`) | — | — |
-| `android.yml` (`ci/check`) | — | — |
+| `windows.yml` (`ci/check`, `ab667ee`) | [52315215674](https://github.com/zuher5/YTRust/actions/runs/52315215674) | sukses |
+| `android.yml` (`ci/check`, `ab667ee`) | [52315220404](https://github.com/zuher5/YTRust/actions/runs/52315220404) | sukses |
 | `release.yml` (`v1.2.5-ytrust`) | — | — |
 
 ## Artefak rilis yang diharapkan
