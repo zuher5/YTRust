@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -52,7 +53,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.streamtube.app.R
+import com.streamtube.app.AppIcon
 import com.streamtube.app.ui.LocalActions
+import com.streamtube.app.ui.LocalSettings
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -114,7 +117,11 @@ fun AppLogo(modifier: Modifier = Modifier) {
 fun MainTopBar(extraActions: @Composable RowScope.() -> Unit = {}) {
     val actions = LocalActions.current
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().height(56.dp).padding(start = 14.dp, end = 4.dp),
+        Modifier.fillMaxWidth().statusBarsPadding().height(56.dp)
+            // The bar sits over the feed: taking part in touches keeps taps on its empty and logo areas
+            // from reaching it. Nothing is consumed, or a tap on a button that moves a little is lost.
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+            .padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AppLogo()

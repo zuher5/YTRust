@@ -1,0 +1,53 @@
+# Rilis 1.2.5-ytrust — merge upstream 1.2.5
+
+## Basis upstream
+
+- Tag `v1.2.5`, upstream/main `2468493` (2026-12-27, merge PR #800).
+- 40 commit (34 PR) di atas `09b6101` (1.2.0). Desktop dan Android kini satu nomor
+  versi: **1.2.5**.
+
+Perubahan upstream yang ikut masuk: Auto-translate caption (PR #604), precise seek
+(filmstrip) dan caption alignment di Android, ikon mengikuti warna aksen (launcher
+Android + shortcut Windows), pembersihan installer yang diunduh, tombol home /
+start-with-Windows, hardware decoding dipilih, perbaikan Shift+N, komentar heart
+menampilkan avatar kreator, README disclaimer (tidak berafiliasi Google/YouTube), dll.
+
+## Perubahan fork
+
+- **Auto-translate mengikuti upstream sepenuhnya**: patch fork sebelumnya
+  (`set_translate_lang`, `translate_source_index`, `applied_translate`, klik track
+  mempertahankan translate) di `src/player/controller.rs` dan `src/player/view.rs`
+  dibuang; kedua file sama persis dengan upstream/main.
+- **Ikon tetap satu (YouTube), tidak ikut aksen**: di Android
+  `StreamTubeActivity.updateAppIcon()` dibuat no-op sehingga alias ikon per-aksen
+  upstream tidak dipakai; launcher memakai `@mipmap/ic_launcher` fork dan splash
+  memakai `Theme.StreamTube.Splash` fork (`ic_splash_logo`).
+- Branding & patch fork lain dipertahankan: judul `YTRust`, ikon desktop tetap,
+  updater hanya `zuher5/YTRust`, Android `AppUpdater.kt` repo fork, header
+  `ic_brand_mark`, teks `YTRust`, splash & ikon fork, gate CI Android tanpa
+  `ScreensTest` (plus test baru `DeArrowTest`).
+
+## Konflik merge (6) dan resolusinya
+
+| Berkas | Resolusi |
+| --- | --- |
+| `Cargo.toml`, `Cargo.lock` | versi `1.2.5-ytrust`; `cargo metadata --locked` OK |
+| `README.md` | sisi fork, refs versi 1.2.5 |
+| `.github/workflows/android.yml` | gate fork + `DeArrowTest` baru, tanpa `ScreensTest`/`-PliveScreens` |
+| `Android/.../Scaffolds.kt` | header fork (`ic_brand_mark`), tanpa wordmark |
+| `src/updater.rs` | ambil upstream (installer cleanup), tempel ulang patch fork (`zuher5/YTRust`, test tag `-ytrust`) |
+
+## Verifikasi CI
+
+| Workflow | Run | Hasil |
+| --- | --- | --- |
+| `windows.yml` (`ci/check`) | — | — |
+| `android.yml` (`ci/check`) | — | — |
+| `release.yml` (`v1.2.5-ytrust`) | — | — |
+
+## Artefak rilis yang diharapkan
+
+- `YTRust-1.2.5-ytrust-windows-x64.zip`
+- `YTRust-1.2.5-setup.exe`
+- `YTRust-Android-1.2.5.apk`
+- `SHA256SUMS.txt`
