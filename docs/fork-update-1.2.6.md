@@ -35,7 +35,7 @@ adalah cookie browser yang disimpan sekali dari profil sementara. Kode lama:
 
 | Workflow | Run | Hasil |
 | --- | --- | --- |
-| `windows.yml` (`ci/check`) | — | — |
+| `windows.yml` (`ci/check`, `2003c44`) | [52730195343](https://github.com/zuher5/YTRust/actions/runs/52730195343) | sukses |
 | `release.yml` (`v1.2.6-ytrust`) | — | — |
 
 ## Artefak rilis yang diharapkan
