@@ -36,11 +36,15 @@ adalah cookie browser yang disimpan sekali dari profil sementara. Kode lama:
 | Workflow | Run | Hasil |
 | --- | --- | --- |
 | `windows.yml` (`ci/check`, `2003c44`) | [52730195343](https://github.com/zuher5/YTRust/actions/runs/52730195343) | sukses |
-| `release.yml` (`v1.2.6-ytrust`) | — | — |
+| `release.yml` (`v1.2.6-ytrust`) | [52732101843](https://github.com/zuher5/YTRust/actions/runs/52732101843) | sukses (`check`, `windows`, `android`, `publish`) |
 
-## Artefak rilis yang diharapkan
+## Rilis
 
-- `YTRust-1.2.6-ytrust-windows-x64.zip`
-- `YTRust-1.2.6-setup.exe`
-- `YTRust-Android-1.2.5.apk`
-- `SHA256SUMS.txt`
+Dipublikasikan 2026-12-30T10:50:33Z sebagai Latest, sha256 terverifikasi `sha256sum -c`.
+
+| Aset | Ukuran | SHA-256 |
+| --- | --- | --- |
+| `YTRust-1.2.6-setup.exe` | 45.737.464 B | `f1d869f99e4e7aa832c085daec46f804a0cc159aedfec23624ea00acd92e5341` |
+| `YTRust-1.2.6-ytrust-windows-x64.zip` | 65.587.691 B | `8c1262afb84d3a0ee157a59d2285356a135f189b40ae55c3f9506b7f960c8fc2` |
+| `YTRust-Android-1.2.5.apk` | 5.383.077 B | `93ec2916ca4b18786ba9958d36699a095b95174ca6b908151039df14bb263f98` |
+| `SHA256SUMS.txt` | 282 B | — |
