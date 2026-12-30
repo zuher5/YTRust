@@ -26,6 +26,7 @@ tetap dicatat untuk referensi.
 | `1.0.12-ytrust` | 1.0.7 + cherry-pick PR upstream #604 (`5f61902`) | subtitle **Auto-translate** seperti youtube.com: pilih salah satu 21 bahasa di Subtitles/CC, track caption diterjemahkan YouTube lewat `tlang`; hanya desktop | `fork-update-1.0.12.md` |
 | `1.2.0-ytrust` | 1.2.0 + Android 1.2.4 (`09b6101`) | 164 commit upstream (31 PR): perbaikan caption Auto-translate + fallback saat YouTube menolak terjemahan (HTTP 429) + toast sekali per track, `taskbar_progress` baru, player scripts, segmen HLS tahan putus, media controls, audio track default, interface scaling, caption bounds/slider, locale Android (Rusia), dll; plus patch fork Auto-translate (pilih bahasa langsung terapkan, track jadi sumber terjemahan, centang menu, `apply_settings` re-apply); release & tag lama dihapus | `fork-update-1.2.0.md` |
 | `1.2.5-ytrust` | 1.2.5 (`2468493`) | 40 commit / 34 PR upstream: Auto-translate sekarang **ikut upstream** (patch fork di `controller.rs`/`view.rs` dibuang), ikon ikut aksen dari upstream tetap dimatikan di Android oleh fork (satu ikon YouTube tetap), precise seek, caption alignment, installer cleanup, dll | `fork-update-1.2.5.md` |
+| `1.2.6-ytrust` | 1.2.5 + patch fork | perkuat sesi browser "Connect": ambil `Set-Cookie` rotasi dari balasan YouTube, simpan/cek `expires_at` cookie sign-in, tandai expired pada 401/403/`loggedOut`; Android tetap 1.2.5 | `fork-update-1.2.6.md` |
 
 Urutan kerja setiap merge upstream (tidak berubah sejak 1.0.3):
 

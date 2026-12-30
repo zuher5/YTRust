@@ -300,9 +300,19 @@ pub fn post_json_status(url: &str, body: &Value, headers: &[(&str, &str)]) -> Re
     send_json_status(agent().post(url), body, headers)
 }
 
-pub(super) fn post_session_json(url: &str, body: &Value, headers: &[(&str, &str)]) -> Result<(u16, Value)> {
+/// POST as the signed-in browser session. Also returns the `Set-Cookie` headers so
+/// the caller can keep a session whose cookies YouTube rotated.
+pub(super) fn post_session_json(url: &str, body: &Value, headers: &[(&str, &str)]) -> Result<(u16, Value, Vec<String>)> {
     let request = agent().post(url).config().max_redirects(0).build();
-    send_json_status(request, body, headers)
+    let mut req = request.header("Content-Type", "application/json");
+    for (k, v) in headers {
+        req = req.header(*k, *v);
+    }
+    let mut resp = req.send(serde_json::to_vec(body)?)?;
+    let status = resp.status().as_u16();
+    let cookies = resp.headers().get_all("set-cookie").iter().filter_map(|v| v.to_str().ok()).map(str::to_string).collect();
+    let text = resp.body_mut().with_config().limit(64 * 1024 * 1024).read_to_string()?;
+    Ok((status, serde_json::from_str(&text).unwrap_or(Value::Null), cookies))
 }
 
 fn send_json_status(

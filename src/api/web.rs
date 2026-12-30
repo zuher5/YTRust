@@ -34,6 +34,9 @@ struct Session {
     page_id: Option<String>,
     #[serde(default)]
     history_key: Option<u64>,
+    /// Earliest expiry (unix seconds) of the sign-in cookies, when the browser reported one.
+    #[serde(default)]
+    expires_at: Option<i64>,
     #[serde(skip)]
     identity: Arc<()>,
 }
@@ -97,7 +100,17 @@ pub fn mark_expired() {
 
 /// Whether YouTube refused the stored browser session (see [`mark_expired`]).
 pub fn expired() -> bool {
-    EXPIRED.load(std::sync::atomic::Ordering::SeqCst) && has_stored_session()
+    if !has_stored_session() {
+        return false;
+    }
+    if EXPIRED.load(std::sync::atomic::Ordering::SeqCst) {
+        return true;
+    }
+    let past = session().lock().as_ref().and_then(|s| s.expires_at).is_some_and(|at| at <= crate::api::json::now());
+    if past {
+        EXPIRED.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+    past
 }
 
 /// Whether a signed-in response says YouTube saw no signed-in account.
@@ -113,11 +126,11 @@ pub fn disconnect() {
 }
 
 /// Stores a set of youtube.com cookies and checks they belong to a signed-in account.
-fn connect(cookies: BTreeMap<String, String>, page_id: Option<String>) -> Result<String> {
+fn connect(cookies: BTreeMap<String, String>, page_id: Option<String>, expires_at: Option<i64>) -> Result<String> {
     if !has_login(&cookies) {
         return Err(anyhow!("These cookies aren't from a signed-in YouTube session."));
     }
-    let mut candidate = Session { cookies, page_id, history_key: Some(rand::random()), ..Default::default() };
+    let mut candidate = Session { cookies, page_id, history_key: Some(rand::random()), expires_at, ..Default::default() };
     let name = fetch_account_name(&candidate).context("YouTube didn't accept the session")?;
     candidate.account = Some(name.clone());
     let mut s = session().lock();
@@ -244,17 +257,58 @@ fn web_call_with_session(session: &Session, endpoint: &str, mut body: Value) -> 
         ("X-Youtube-Client-Version", cver),
     ];
     add_page_id(&mut headers, session);
-    let (status, v) = http::post_session_json(
+    let (status, v, set_cookies) = http::post_session_json(
         &format!("https://www.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false"), &body, &headers,
     )?;
+    absorb_set_cookies(&session.identity, &set_cookies);
     if status == 401 || status == 403 {
+        mark_expired();
         return Err(anyhow!("YouTube refused the browser session (HTTP {status}). Connect it again."));
     }
     if !(200..300).contains(&status) {
         return Err(anyhow!("HTTP {status}"));
     }
     anyhow::ensure!(v.is_object(), "invalid YouTube response");
+    if logged_out(&v) {
+        mark_expired();
+    }
     Ok(v)
+}
+
+/// Keeps a session whose cookies YouTube rotated: the response's `Set-Cookie` headers
+/// replace the stored ones, so the next call never uses a cookie YouTube just retired.
+fn absorb_set_cookies(identity: &Arc<()>, headers: &[String]) {
+    let updates: Vec<(String, String)> = headers.iter().filter_map(|h| set_cookie_pair(h)).collect();
+    if updates.is_empty() {
+        return;
+    }
+    let mut s = session().lock();
+    let Some(current) = s.as_ref().filter(|c| Arc::ptr_eq(&c.identity, identity)).cloned() else { return };
+    let mut next = (*current).clone();
+    let mut changed = false;
+    for (name, value) in updates {
+        if next.cookies.get(&name).is_some_and(|old| old == &value) {
+            continue;
+        }
+        next.cookies.insert(name, value);
+        changed = true;
+    }
+    if changed {
+        let next = Arc::new(next);
+        save(Some(&next));
+        *s = Some(next);
+    }
+}
+
+/// One cookie from a `Set-Cookie` header. Deleted cookies (empty value or Max-Age=0) are skipped.
+fn set_cookie_pair(header: &str) -> Option<(String, String)> {
+    let pair = header.split(';').next()?.trim();
+    let (name, value) = pair.split_once('=')?;
+    let (name, value) = (name.trim(), value.trim());
+    if name.is_empty() || value.is_empty() || header.to_ascii_lowercase().contains("max-age=0") {
+        return None;
+    }
+    Some((name.to_string(), value.to_string()))
 }
 
 fn valid_page_id(id: &str) -> bool {
@@ -643,6 +697,22 @@ fn youtube_cookies(list: &[Value]) -> BTreeMap<String, String> {
     out
 }
 
+/// The earliest expiry (unix seconds) of the sign-in cookies a browser reported.
+fn session_cookie_expiry(list: &[Value]) -> Option<i64> {
+    const SIGN_IN: [&str; 6] = ["SID", "__Secure-3PSID", "__Secure-1PSID", "SAPISID", "__Secure-3PAPISID", "__Secure-1PAPISID"];
+    list.iter()
+        .filter_map(|c| {
+            let domain = c.get("domain").and_then(Value::as_str).unwrap_or("");
+            let name = c.get("name").and_then(Value::as_str)?;
+            if !(domain == "youtube.com" || domain.ends_with(".youtube.com") || domain == ".google.com") || !SIGN_IN.contains(&name) {
+                return None;
+            }
+            let expires = c.get("expires").and_then(Value::as_f64)?;
+            (expires > 0.0).then_some(expires as i64)
+        })
+        .min()
+}
+
 /// Opens a browser window for the user to sign in to YouTube and waits until they
 /// have. Returns the account name. `cancel` stops waiting and closes the browser.
 ///
@@ -673,9 +743,9 @@ pub fn browser_sign_in(cancel: Arc<AtomicBool>, ready: Arc<AtomicBool>, confirme
         }
         std::thread::sleep(Duration::from_millis(500));
     }
-    let (cookies, page_id) = result?;
+    let (cookies, page_id, expires_at) = result?;
     anyhow::ensure!(!cancel.load(Ordering::Relaxed), "cancelled");
-    connect(cookies, page_id)
+    connect(cookies, page_id, expires_at)
 }
 
 fn sign_in_command(exe: &std::path::Path, profile: &std::path::Path) -> std::process::Command {
@@ -927,14 +997,14 @@ fn cookie_names_signed_in(names: &[String]) -> bool {
 
 /// Step two: the same profile in a headless browser, which DevTools may control,
 /// reads the cookies and the channel the user picked on youtube.com.
-fn read_signed_in_profile(exe: &std::path::Path, profile: &std::path::Path, cancel: &AtomicBool) -> Result<(BTreeMap<String, String>, Option<String>)> {
+fn read_signed_in_profile(exe: &std::path::Path, profile: &std::path::Path, cancel: &AtomicBool) -> Result<(BTreeMap<String, String>, Option<String>, Option<i64>)> {
     let mut cmd = sign_in_command(exe, profile);
     cmd.args(["--headless=new", ORIGIN]);
     let (mut cdp, browser_ends) = Cdp::attach(&mut cmd)?;
     let mut child = cmd.spawn().context("couldn't start the browser")?;
     drop(browser_ends);
     let started = Instant::now();
-    let mut found: Option<BTreeMap<String, String>> = None;
+    let mut found: Option<(BTreeMap<String, String>, Option<i64>)> = None;
     let result = loop {
         std::thread::sleep(Duration::from_millis(500));
         if cancel.load(Ordering::Relaxed) {
@@ -947,15 +1017,15 @@ fn read_signed_in_profile(exe: &std::path::Path, profile: &std::path::Path, canc
             if let Ok(list) = cdp.cookies() {
                 let cookies = youtube_cookies(&list);
                 if has_login(&cookies) && cookies.contains_key("LOGIN_INFO") {
-                    found = Some(cookies);
+                    found = Some((cookies, session_cookie_expiry(&list)));
                 }
             }
         }
-        if let Some(cookies) = &found {
+        if let Some((cookies, expires_at)) = &found {
             // the channel picked in the window; the account's default if the page won't say
             match cdp.selected_page_id() {
-                Ok(page_id) => break Ok((cookies.clone(), page_id)),
-                Err(_) if started.elapsed() > Duration::from_secs(25) => break Ok((cookies.clone(), None)),
+                Ok(page_id) => break Ok((cookies.clone(), page_id, *expires_at)),
+                Err(_) if started.elapsed() > Duration::from_secs(25) => break Ok((cookies.clone(), None, *expires_at)),
                 Err(_) => {}
             }
         }
@@ -966,6 +1036,33 @@ fn read_signed_in_profile(exe: &std::path::Path, profile: &std::path::Path, canc
     cdp.close_browser();
     wait_for_browser_exit(&mut child);
     result
+}
+
+#[cfg(test)]
+mod cookie_refresh_tests {
+    use super::{session_cookie_expiry, set_cookie_pair};
+    use serde_json::json;
+
+    #[test]
+    fn reads_cookie_value_and_skips_deletions() {
+        assert_eq!(set_cookie_pair("SID=abc123; Path=/; Domain=.youtube.com; Secure"), Some(("SID".into(), "abc123".into())));
+        assert_eq!(set_cookie_pair("SID=abc123; Max-Age=0; Path=/"), None);
+        assert_eq!(set_cookie_pair("PREF=; Path=/"), None);
+        assert_eq!(set_cookie_pair("garbage"), None);
+    }
+
+    #[test]
+    fn warns_only_when_a_sign_in_cookie_expires() {
+        let c = |name: &str, expires: f64| json!({ "domain": ".youtube.com", "name": name, "value": "x", "expires": expires });
+        let list = [
+            c("SID", 2000.0),
+            c("SAPISID", 1500.0),
+            c("PREF", 100.0),
+            json!({ "domain": ".youtube.com", "name": "__Secure-3PSID", "value": "x", "expires": -1.0 }),
+        ];
+        assert_eq!(session_cookie_expiry(&list), Some(1500));
+        assert_eq!(session_cookie_expiry(&[]), None);
+    }
 }
 
 #[cfg(test)]
@@ -1056,7 +1153,7 @@ pub fn import_cookies_txt(path: &std::path::Path) -> Result<String> {
     if cookies.is_empty() {
         return Err(anyhow!("No youtube.com cookies in that file."));
     }
-    connect(cookies, None)
+    connect(cookies, None, None)
 }
 
 #[cfg(test)]
